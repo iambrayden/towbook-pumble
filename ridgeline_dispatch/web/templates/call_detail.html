@@ -103,12 +103,15 @@
       <dt>Paid to driver</dt><dd>{{ m.driver_paid|money }}</dd>
       {% if m.driver_owed is not none and m.driver_owed > 0 %}<dt>Still owed</dt><dd class="owed">{{ m.driver_owed|money }}</dd>{% endif %}
     </dl>
-    <form class="row" method="post" action="/calls/{{ r.id }}/driver-pay" style="margin-top:8px">
-      <input type="hidden" name="csrf" value="{{ user.csrf }}">
-      <div><label>Driver pay for this call</label><input class="money" type="text" name="driver_pay" inputmode="decimal" value="{{ led.driver_pay_override if led and led.driver_pay_override else '' }}" placeholder="{{ m.driver_pay if m.driver_pay is not none and m.driver_pay_source != 'override' else 'Automatic' }}"></div>
-      <div class="fit"><button class="ghost" type="submit">Set</button></div>
-    </form>
-    <p class="small faint" style="margin:2px 0 0">{% if m.driver_pay_source == 'cancelled' %}Cancelled calls pay the driver $0.00. Enter an amount to pay something anyway. {% endif %}Leave blank and press Set for the automatic amount.</p>
+    <details class="edit">
+      <summary>Change driver pay</summary>
+      <form class="row" method="post" action="/calls/{{ r.id }}/driver-pay">
+        <input type="hidden" name="csrf" value="{{ user.csrf }}">
+        <div><input class="money" type="text" name="driver_pay" inputmode="decimal" value="{{ m.driver_pay if m.driver_pay is not none else '' }}" aria-label="Driver pay for this call"></div>
+        <div class="fit"><button class="small" type="submit">Save</button></div>
+        {% if m.driver_pay_source == 'override' %}<div class="fit"><button class="ghost small" type="submit" name="reset" value="1">Use automatic</button></div>{% endif %}
+      </form>
+    </details>
     {% if items %}<p class="small muted" style="margin:8px 0 0">{% for it, p in items %}Paid {{ p.paid_on.strftime('%m/%d/%Y') }}, {{ it.amount|money }} <a href="/payouts/{{ p.id }}">#{{ p.id }}</a>{% if p.voided %} <span class="neg">undone</span>{% endif %}{{ '; ' if not loop.last }}{% endfor %}</p>{% endif %}
     {% if m.driver_owed is not none and m.driver_owed > 0 and m.driver %}
     <form class="row" method="post" action="/calls/{{ r.id }}/driver-paid" style="margin-top:10px">

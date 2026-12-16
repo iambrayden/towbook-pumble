@@ -359,7 +359,7 @@ def register(app: FastAPI, h: SimpleNamespace) -> None:
         form = await read_form(request, user)
         dest = f"/calls/{rid}"
         try:
-            amount = parse_amount(form.get("driver_pay", ""))
+            amount = None if form.get("reset") else parse_amount(form.get("driver_pay", ""))
         except LedgerError as exc:
             return back(dest, err=str(exc))
         with db.session() as s:

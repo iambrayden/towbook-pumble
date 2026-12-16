@@ -358,12 +358,12 @@ def test_set_driver_pay_on_call_page(app_env):
         s.get(Record, rid).status = "cancelled"
     token = login(client, "boss")
     page = client.get(f"/calls/{rid}").text
-    assert "Cancelled calls pay the driver $0.00" in page and "Mark paid to Sam" not in page
+    assert "Change driver pay" in page and "Mark paid to Sam" not in page
     r = client.post(f"/calls/{rid}/driver-pay", data={"csrf": token, "driver_pay": "30"})
     assert "set to $30.00" in r.text and "Mark paid to Sam" in r.text
     r = client.post(f"/calls/{rid}/books", data={"csrf": token, "driver_pay_override": "30.00", "admin_notes": "kept"})
     assert "Mark paid to Sam" in r.text
-    r = client.post(f"/calls/{rid}/driver-pay", data={"csrf": token, "driver_pay": ""})
+    r = client.post(f"/calls/{rid}/driver-pay", data={"csrf": token, "driver_pay": "30.00", "reset": "1"})
     assert "automatic again" in r.text and "Mark paid to Sam" not in r.text
 
 
