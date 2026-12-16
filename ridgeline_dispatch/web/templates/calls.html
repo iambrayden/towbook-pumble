@@ -57,7 +57,7 @@
   {% if fin %}<td>{% if m.driver and m.driver_owed is not none and m.driver_owed > 0 %}<input type="checkbox" form="bulkpay" name="rid" value="{{ r.id }}" data-amount="{{ m.driver_owed }}" aria-label="Paid {{ m.driver }} for call {{ r.call_number or r.source_id }}">{% endif %}</td>{% endif %}
   <td class="date">{{ (r.received_at or r.first_seen_at)|lt('%m/%d/%y %I:%M%p') }}</td>
   <td class="id"><a href="/calls/{{ r.id }}">{{ r.call_number or r.source_id }}</a>{% if r.imported %} <span class="faint small" title="Imported from history">h</span>{% endif %}</td>
-  <td><span class="tag {{ r.status }}">{{ status_label(r.status, r.raw_status) }}</span></td>
+  <td><span class="tag {{ m.status }}">{{ status_label(m.status, r.raw_status) }}</span>{% if m.status_overridden %} <span class="faint small" title="Set by an admin">*</span>{% endif %}</td>
   <td class="clip">{{ r.account or '—' }}</td>
   <td class="clip">{{ r.service or '—' }}</td>
   {% if not fin %}<td class="clip">{{ r.pickup or '—' }}</td>{% endif %}
@@ -65,7 +65,7 @@
   {% if fin %}<td class="num">{% if m.payout is none %}<span class="pending">Pending</span>{% else %}{{ m.payout|money }}{% endif %}</td>{% endif %}
   <td class="num">{% if m.driver_pay is none %}<span class="pending">Pending</span>{% else %}{{ m.driver_pay|money }}{% endif %}</td>
   {% if fin %}
-  <td style="white-space:nowrap">{% if m.invoice_number %}<span class="id">{{ m.invoice_number }}</span> {% endif %}{% if r.status == 'completed' or m.invoice_number %}<span class="tag {{ m.invoice_status }}">{{ m.invoice_label }}</span>{% endif %}</td>
+  <td style="white-space:nowrap">{% if m.invoice_number %}<span class="id">{{ m.invoice_number }}</span> {% endif %}{% if m.status in ('completed', 'goa') or m.invoice_number %}<span class="tag {{ m.invoice_status }}">{{ m.invoice_label }}</span>{% endif %}</td>
   <td class="num">{{ m.balance|money if m.balance is not none and m.balance != 0 else '' }}</td>
   <td>{% if m.finished %}<span class="tag {{ m.driver_pay_state }}">{{ pay_states[m.driver_pay_state] }}</span>{% endif %}</td>
   {% endif %}

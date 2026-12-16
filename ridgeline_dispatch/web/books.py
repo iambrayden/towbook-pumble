@@ -21,7 +21,7 @@ from ..ledger import (
     load_money, money_str, parse_amount,
 )
 from ..models import CallLedger, DriverPayout, DriverPayoutItem, Event, OutboxMessage, Payment, Record
-from ..notify.format import clean
+from ..notify.format import clean, status_label
 from ..security import csrf_ok, sees_financials
 
 PER_PAGE = 100
@@ -99,8 +99,6 @@ def register(app: FastAPI, h: SimpleNamespace) -> None:
     def filtered_calls(s, f: dict, fin: bool) -> list[tuple[Record, ledger.CallMoney]]:
         lo, hi = Range(f["from"], f["to"]).bounds(h.tzname())
         q = ledger.calls_query(lo, hi)
-        if f["status"]:
-            q = q.where(Record.status == f["status"])
         if f["account"]:
             q = q.where(Record.account == f["account"])
         if f["service"]:
@@ -112,6 +110,8 @@ def register(app: FastAPI, h: SimpleNamespace) -> None:
         if f["q"]:
             q = q.where(search_cond(f["q"]))
         rows = calls_with_money(s, q)
+        if f["status"]:
+            rows = [(r, m) for r, m in rows if m.status == f["status"]]
         if f["driver"]:
             rows = [(r, m) for r, m in rows if (m.driver or "") == f["driver"] or (f["driver"] == "-" and not m.driver)]
         if fin and f["inv"] in INVOICE_LABELS:
@@ -141,7 +141,8 @@ def register(app: FastAPI, h: SimpleNamespace) -> None:
             return [v for (v,) in s.execute(select(col).where(and_(Record.kind == "call", col.is_not(None))).distinct().order_by(col)) if v]
         drivers = set(distinct(Record.driver)) | {v for (v,) in s.execute(select(CallLedger.driver_override).where(CallLedger.driver_override.is_not(None)).distinct()) if v}
         return {"accounts": distinct(Record.account), "services": distinct(Record.service), "drivers": sorted(drivers),
-                "statuses": [v for (v,) in s.execute(select(Record.status).distinct().order_by(Record.status))]}
+                "statuses": sorted({v for (v,) in s.execute(select(Record.status).where(Record.kind == "call").distinct())}
+                                   | set(ledger.STATUS_CHOICES))}
 
     @app.get("/calls", response_class=HTMLResponse)
     async def calls(request: Request, page_no: int = 1, user=Depends(require("viewer"))):
@@ -238,7 +239,8 @@ def register(app: FastAPI, h: SimpleNamespace) -> None:
                 raw = None
         return page(request, "call_detail.html", user, r=row, m=m, led=led, payments=payments, items=items,
                     same_invoice=same_invoice, events=events, msgs=msgs, raw=raw, closed_reasons=CLOSED_REASONS,
-                    payment_methods=PAYMENT_METHODS, today=today(), pay_states=PAY_STATES)
+                    payment_methods=PAYMENT_METHODS, today=today(), pay_states=PAY_STATES,
+                    status_choices=ledger.STATUS_CHOICES)
 
     @app.post("/calls/{rid}/books")
     async def call_books(request: Request, rid: int, user=Depends(require("admin"))):
@@ -332,6 +334,26 @@ def register(app: FastAPI, h: SimpleNamespace) -> None:
             store.audit(user.username, "invoice_saved", f"call {label}: {old or 'none'} -> {number or 'none'}")
         return back(dest, msg=f"Invoice {number} saved for call {label}" if number else f"Invoice number removed from call {label}")
 
+    @app.post("/calls/{rid}/status")
+    async def call_status(request: Request, rid: int, user=Depends(require("admin"))):
+        form = await read_form(request, user)
+        dest = safe_next(form.get("next"), f"/calls/{rid}")
+        status = form.get("status") or ""
+        if status and status not in ledger.STATUS_CHOICES:
+            return back(dest, err="Unknown status")
+        with db.session() as s:
+            rec = s.get(Record, rid)
+            if rec is None or rec.kind != "call":
+                raise HTTPException(404, "Not found")
+            led = get_ledger(s, rid)
+            old = led.status_override
+            led.status_override = status or None
+            led.updated_by = user.username
+            label = rec.call_number or rec.source_id
+        if old != (status or None):
+            store.audit(user.username, "call_status_set", f"call {label}: {old or 'towbook'} -> {status or 'towbook'}")
+        return back(dest, msg=f"Call {label} set to {status_label(status, None)}" if status else f"Call {label} follows Towbook's status again")
+
     @app.post("/calls/{rid}/driver-paid")
     async def call_driver_paid(request: Request, rid: int, user=Depends(require("admin"))):
         form = await read_form(request, user)
@@ -402,7 +424,7 @@ def register(app: FastAPI, h: SimpleNamespace) -> None:
         rows, accounts = await asyncio.to_thread(work)
         if account:
             rows = [(r, m) for r, m in rows if (r.account or "") == account]
-        queue = [(r, m) for r, m in rows if m.finished and m.tracked and m.invoice_status == "not_invoiced" and r.status == "completed"]
+        queue = [(r, m) for r, m in rows if m.finished and m.tracked and m.invoice_status == "not_invoiced" and m.status in ledger.BILLABLE]
         queue.sort(key=lambda x: call_date(x[0]))
         open_ = [(r, m) for r, m in rows if m.balance is not None and m.balance > ZERO]
         open_.sort(key=lambda x: call_date(x[0]))
@@ -641,7 +663,7 @@ def register(app: FastAPI, h: SimpleNamespace) -> None:
         with db.session() as s:
             rows = calls_with_money(s, ledger.calls_query())
         return {
-            "not_invoiced": sum(1 for r, m in rows if m.finished and m.tracked and m.invoice_status == "not_invoiced" and r.status == "completed"),
+            "not_invoiced": sum(1 for r, m in rows if m.finished and m.tracked and m.invoice_status == "not_invoiced" and m.status in ledger.BILLABLE),
             "open_balance": sum((m.balance for _, m in rows if m.balance is not None and m.balance > ZERO), ZERO),
             "open_count": sum(1 for _, m in rows if m.balance is not None and m.balance > ZERO),
             "driver_owed": sum((m.driver_owed for _, m in rows if m.driver_owed is not None and m.driver_owed > ZERO), ZERO),

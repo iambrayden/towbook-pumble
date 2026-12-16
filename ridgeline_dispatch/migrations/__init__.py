@@ -51,11 +51,18 @@ def m0004_scrub_card_data(conn: Connection) -> None:
         log.info("Removed card data from %d stored Towbook records", changed)
 
 
+def m0005_status_override(conn: Connection) -> None:
+    columns = {c["name"] for c in inspect(conn).get_columns("call_ledger")}
+    if "status_override" not in columns:
+        conn.execute(text("ALTER TABLE call_ledger ADD COLUMN status_override VARCHAR(32)"))
+
+
 MIGRATIONS = [
     (1, "initial schema", m0001_initial),
     (2, "history import flag", m0002_imported_flag),
     (3, "call bookkeeping, payments and driver payouts", m0003_bookkeeping),
     (4, "remove card data from stored Towbook data", m0004_scrub_card_data),
+    (5, "admin status override on calls", m0005_status_override),
 ]
 
 

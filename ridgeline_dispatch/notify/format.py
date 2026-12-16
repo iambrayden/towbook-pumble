@@ -66,7 +66,7 @@ STATUS_LABELS = {
     "pending": "Waiting for response", "accepted": "Accepted, awaiting award", "awarded": "Awarded",
     "not_awarded": "Not awarded", "declined": "Declined", "expired": "Expired", "waiting": "Waiting",
     "dispatched": "Dispatched", "enroute": "En route", "on_scene": "On scene", "towing": "Towing",
-    "destination": "At destination", "completed": "Completed", "cancelled": "Cancelled",
+    "destination": "At destination", "completed": "Completed", "cancelled": "Cancelled", "goa": "GOA",
 }
 
 

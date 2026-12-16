@@ -3,7 +3,8 @@
 {% block content %}
 <div class="head">
   <h1>{{ 'Offer' if r.kind == 'offer' else 'Call' }} {{ r.call_number or r.source_id }}</h1>
-  <span class="tag {{ r.status }}">{{ status_label(r.status, r.raw_status) }}</span>
+  {% set st = m.status if m else r.status %}
+  <span class="tag {{ st }}">{{ status_label(st, r.raw_status) }}</span>{% if m and m.status_overridden %}<span class="small faint">set by admin; Towbook says {{ status_label(r.status, r.raw_status) }}</span>{% endif %}
   <span class="sub">{{ r.account or 'No account' }} · {{ r.service or 'Service not recorded' }}</span>
   <div class="acts"><a class="btn ghost small" href="/calls{{ '?view=offers' if r.kind == 'offer' }}">Back to list</a></div>
 </div>
@@ -66,6 +67,15 @@
     <dl class="ledger"><dt>Driver pay</dt><dd>{% if m.driver_pay is none %}<span class="pending">Pending</span>{% else %}{{ m.driver_pay|money }}{% endif %}</dd></dl>
   </section>
 {% else %}
+  <form class="panel row" method="post" action="/calls/{{ r.id }}/status">
+    <input type="hidden" name="csrf" value="{{ user.csrf }}">
+    <div><label style="margin-top:0">Status</label>
+      <select name="status">
+        <option value="">Use Towbook ({{ status_label(r.status, r.raw_status) }})</option>
+        {% for x in status_choices %}<option value="{{ x }}" {{ 'selected' if led and led.status_override == x }}>{{ status_label(x, None) }}</option>{% endfor %}
+      </select></div>
+    <div class="fit"><button class="ghost" type="submit">Set status</button></div>
+  </form>
   <section class="panel">
     <h2>Money</h2>
     <dl class="ledger">

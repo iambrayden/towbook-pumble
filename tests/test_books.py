@@ -302,3 +302,25 @@ def test_payment_without_invoice_number_counts(db, store):
         ledger.add_payment(s, rid, date(2026, 11, 10), D("80.00"), "ach", "", "", "t")
     m = money(db, store, rid)
     assert m.invoice_status == "paid" and m.balance == D("0.00")
+
+
+def test_admin_status_override(app_env):
+    client, app, mock, db = app_env
+    _, rid = seed_web(app)
+    with db.session() as s:
+        s.get(Record, rid).status = "towing"
+    token = login(client, "boss")
+    assert "Mark paid to Sam" not in client.get(f"/calls/{rid}").text
+    r = client.post(f"/calls/{rid}/status", data={"csrf": token, "status": "goa"})
+    assert "set to GOA" in r.text and "Towbook says Towing" in r.text and "Mark paid to Sam" in r.text
+    assert "Cw1" in client.get("/billing").text
+    assert "Cw1" in client.get("/calls?status=goa").text
+    rep = client.get("/reports?range=all").text
+    assert "1 GOA" in rep and "$200.00" in rep
+    assert "Unknown status" in client.post(f"/calls/{rid}/status", data={"csrf": token, "status": "deleted"}).text
+    r = client.post(f"/calls/{rid}/status", data={"csrf": token, "status": ""})
+    assert "follows Towbook" in r.text
+    with db.session() as s:
+        assert s.get(Record, rid).status == "towing"
+    login(client, "driver")
+    assert client.post(f"/calls/{rid}/status", data={"csrf": token, "status": "completed"}).status_code == 403

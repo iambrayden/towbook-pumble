@@ -17,7 +17,9 @@ ZERO = Decimal("0.00")
 PAYMENT_METHODS = ["ach", "check", "card", "wire", "cash", "other"]
 PAYOUT_METHODS = ["ach", "check", "cash", "zelle", "payroll", "other"]
 CLOSED_REASONS = {"": "", "written_off": "Written off", "no_charge": "No charge", "paid_elsewhere": "Paid outside Ridgeline"}
-FINISHED = {"completed", "cancelled"}
+FINISHED = {"completed", "cancelled", "goa"}
+BILLABLE = {"completed", "goa"}
+STATUS_CHOICES = ["completed", "goa", "cancelled", "waiting", "dispatched", "enroute", "on_scene", "towing", "destination"]
 
 INVOICE_LABELS = {
     "not_invoiced": "Not invoiced",
@@ -39,6 +41,8 @@ def money_str(value: Decimal | None) -> str | None:
 
 @dataclass
 class CallMoney:
+    status: str
+    status_overridden: bool
     payout: Decimal | None
     payout_source: str | None
     driver: str | None
@@ -83,6 +87,7 @@ def call_date(rec: Record) -> datetime:
 
 def compute(rec: Record, led: CallLedger | None, payments: Decimal, paid: Decimal, current_rate: Decimal,
             start: date | None, payout_ids: list[int] | None = None) -> CallMoney:
+    call_status = (led.status_override if led and led.status_override else None) or rec.status
     override = dec(led.payout_override) if led else None
     towbook = dec(rec.payout)
     payout = override if override is not None else towbook
@@ -113,10 +118,10 @@ def compute(rec: Record, led: CallLedger | None, payments: Decimal, paid: Decima
     else:
         status = "paid"
     balance = None if (inv_amount is None or closed or (not invoice_number and payments <= ZERO)) else inv_amount - payments
-    finished = rec.status in FINISHED
+    finished = call_status in FINISHED
     tracked = start is None or call_date(rec).date() >= start
     owed = (driver_pay - paid) if (driver_pay is not None and finished and tracked) else None
-    return CallMoney(payout, payout_source, (led.driver_override if led and led.driver_override else rec.driver),
+    return CallMoney(call_status, bool(led and led.status_override), payout, payout_source, (led.driver_override if led and led.driver_override else rec.driver),
                      driver_pay, dp_source, company, rate, invoice_number, inv_amount, payments, balance, status,
                      paid, owed, finished, tracked, payout_ids or [])
 

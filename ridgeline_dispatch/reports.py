@@ -18,6 +18,7 @@ class Group:
     name: str
     calls: int = 0
     completed: int = 0
+    goa: int = 0
     cancelled: int = 0
     priced: int = 0
     gross: Decimal = ZERO
@@ -31,9 +32,11 @@ class Group:
 
     def add(self, rec, m: CallMoney) -> None:
         self.calls += 1
-        if rec.status == "completed":
+        if m.status == "completed":
             self.completed += 1
-        elif rec.status == "cancelled":
+        elif m.status == "goa":
+            self.goa += 1
+        elif m.status == "cancelled":
             self.cancelled += 1
         if not m.finished:
             return
@@ -126,7 +129,7 @@ def calls_csv(rows: list[tuple], tz: str) -> str:
 
     for rec, m in rows:
         w.writerow([call_date(rec).astimezone(zone).strftime("%Y-%m-%d %H:%M"), f(rec.call_number), f(rec.source_id),
-                    rec.status, f(rec.account), f(rec.service), f(m.driver), f(rec.pickup), f(rec.destination),
+                    m.status, f(rec.account), f(rec.service), f(m.driver), f(rec.pickup), f(rec.destination),
                     f(m.payout), m.payout_source or "", f(m.driver_pay), f(m.company_share), f(m.invoice_number),
                     f(m.invoice_amount), f(m.payments), f(m.balance), m.invoice_label, f(m.driver_paid), f(m.driver_owed)])
     return buf.getvalue()

@@ -14,6 +14,12 @@ On any call page an admin can override the payout, the driver pay or the driver 
 
 Settings → Bookkeeping. Calls before this date still appear in reports, but they are not listed as needing an invoice and their driver pay is not counted as owed. Set it to the day you started using Ridgeline Admin so years of imported history do not show up as unpaid.
 
+## Call status
+
+Admins can set a call's status on its page: Completed, GOA, Cancelled, or one of the in-progress states. This is kept only in Ridgeline Admin. Towbook is not changed, and new Towbook updates never undo it. Choose **Use Towbook** to go back to Towbook's status. The calls list marks a status set by an admin with `*`.
+
+Completed, GOA and Cancelled calls count as finished, so driver pay becomes owed. Completed and GOA calls show up in the billing queue.
+
 ## Customer payments (RelayFi)
 
 On a call page, the **Customer payment** box takes the RelayFi invoice number and the payment together: type the invoice number, check the amount (it starts at the payout), and press **Record payment**. **Save invoice # only** stores the number before the money arrives. Partial payments are fine.

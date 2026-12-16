@@ -87,6 +87,7 @@ td.clip{max-width:260px;overflow:hidden;text-overflow:ellipsis;white-space:nowra
 .tag::before{content:"";display:inline-block;width:6px;height:6px;border-radius:1px;margin-right:5px;vertical-align:1px;background:currentColor;opacity:.9}
 .pill.ok,.pill.sent,.pill.awarded,.pill.completed,.tag.paid,.tag.completed{color:var(--good)}
 .pill.bad,.pill.dead,.pill.auth_expired,.pill.expired,.pill.declined,.pill.not_awarded,.pill.unavailable,.pill.config_error,.pill.error,.tag.overpaid{color:var(--bad)}
+.tag.goa{color:#C9B27C}
 .pill.cancelled,.tag.cancelled,.tag.closed,.tag.before_tracking{color:var(--faint)}
 .pill.pending,.pill.accepted,.pill.warn,.tag.owed,.tag.short,.tag.not_invoiced,.tag.partial{color:var(--owed)}
 .tag.invoiced,.pill.info,.tag.open,.tag.waiting,.tag.dispatched,.tag.enroute,.tag.on_scene,.tag.towing,.tag.destination,.tag.accepted,.tag.awarded{color:var(--link)}

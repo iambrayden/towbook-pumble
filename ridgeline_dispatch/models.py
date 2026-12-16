@@ -152,6 +152,7 @@ class CallLedger(Base):
     invoice_date: Mapped[date | None] = mapped_column(Date, nullable=True)
     invoice_amount: Mapped[str | None] = mapped_column(String(24), nullable=True)
     closed_reason: Mapped[str | None] = mapped_column(String(24), nullable=True)
+    status_override: Mapped[str | None] = mapped_column(String(32), nullable=True)
     payout_override: Mapped[str | None] = mapped_column(String(24), nullable=True)
     driver_pay_override: Mapped[str | None] = mapped_column(String(24), nullable=True)
     driver_override: Mapped[str | None] = mapped_column(String(255), nullable=True)

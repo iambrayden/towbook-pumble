@@ -48,7 +48,7 @@
   <div><dt>Payout</dt><dd>{{ t.gross|money }}</dd></div>
   <div><dt>Company share</dt><dd>{{ t.company|money }}</dd></div>
   <div><dt>Driver pay</dt><dd>{{ t.driver_pay|money }}</dd></div>
-  <div><dt>Calls</dt><dd>{{ t.calls }}<small>{{ t.completed }} done, {{ t.cancelled }} cancelled</small></dd></div>
+  <div><dt>Calls</dt><dd>{{ t.calls }}<small>{{ t.completed }} done{% if t.goa %}, {{ t.goa }} GOA{% endif %}, {{ t.cancelled }} cancelled</small></dd></div>
   <div><dt>Average payout</dt><dd>{{ t.average|money if t.average is not none else '—' }}</dd></div>
 </dl>
 <dl class="figs">
