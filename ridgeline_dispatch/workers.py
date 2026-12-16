@@ -5,6 +5,7 @@ import asyncio
 import json
 import logging
 import random
+from typing import Any
 from datetime import datetime, timedelta, timezone
 
 from sqlalchemy import and_, delete, select, update
@@ -95,6 +96,7 @@ class Poller:
         self.last_success_at: datetime | None = None
         self.consecutive_failures = 0
         self.outage_id: str | None = None
+        self._offer_capture_at: str | None = None
         self.alerted = False
         self.secret_version = 0
         self._stop = asyncio.Event()
@@ -129,6 +131,17 @@ class Poller:
             self.outage_id = utcnow().strftime("%Y%m%dT%H%M%S%f")
             self.alerted = False
 
+    def _save_offer_capture(self, adapter: Any) -> None:
+        cap = getattr(adapter, "offer_capture", None)
+        if not cap or cap.get("at") == self._offer_capture_at:
+            return
+        self._offer_capture_at = cap.get("at")
+        try:
+            self.store.set("offer_capture", cap)
+        except Exception:
+            log.exception("Could not save the offer capture")
+        log.info("Towbook listed %s offer item(s) on %s; %s mapped", cap.get("items"), cap.get("endpoint"), cap.get("mapped"))
+
     async def poll_once(self) -> float:
         """Run one poll. Returns the number of seconds to wait before the next one."""
         interval = clamp_poll(self.store.get("poll_interval_seconds"))
@@ -139,7 +152,10 @@ class Poller:
             if adapter is None:
                 self.state = "disabled"
                 return interval
-            snap = await adapter.fetch_snapshot()
+            try:
+                snap = await adapter.fetch_snapshot()
+            finally:
+                self._save_offer_capture(adapter)
             result = await asyncio.to_thread(self.engine.process, snap)
         except AuthExpired as exc:
             self.consecutive_failures += 1

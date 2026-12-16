@@ -107,6 +107,21 @@
       </form>
     {% endif %}
   </div>
+  <div class="panel">
+    <h2>Offers seen from Towbook</h2>
+    {% if offer_capture %}
+    <dl class="kv">
+      <dt>Last time Towbook listed an offer</dt><dd>{{ offer_capture.at|lt }}</dd>
+      <dt>Endpoint</dt><dd><code>{{ offer_capture.endpoint }}</code></dd>
+      <dt>Items in the list</dt><dd>{{ offer_capture['items'] if offer_capture['items'] is not none else 'No list under the offer list keys' }}</dd>
+      <dt>Items the mapping could read</dt><dd>{{ offer_capture.mapped }}</dd>
+    </dl>
+    <p><button class="ghost" type="button" data-copy="offer-capture">Copy offer sample</button></p>
+    <pre id="offer-capture">{{ offer_capture.detail }}</pre>
+    {% else %}
+    <p class="muted" style="margin:0">Towbook's offer list has been empty every time Ridgeline checked since this was added. When it shows an offer, the response is saved here so the offer fields can be mapped, even if the offer expires a minute later.</p>
+    {% endif %}
+  </div>
   {% if probe %}
   <div class="panel"><h2>Last probe (keys and types only)</h2><p><button class="ghost" type="button" data-copy="probe-output">Copy probe result</button></p><pre id="probe-output">{{ probe }}</pre></div>
   {% endif %}

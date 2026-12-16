@@ -193,3 +193,14 @@ def test_history_import_from_dashboard(app_env):
     assert "6 matches" in page and "Imported from history" in page
     bad = client.post("/integration/history/start", data={"csrf": token, "history_start": "2026-05-02", "history_end": "2026-05-01"})
     assert "before start" in bad.text
+
+
+def test_integration_page_shows_captured_offer(app_env):
+    client, app, *_ = app_env
+    login(client, "boss")
+    assert "offer list has been empty" in client.get("/integration").text
+    app.state.services.store.set("offer_capture", {
+        "at": "2026-12-16T17:50:30+00:00", "endpoint": "/api/callRequests/", "items": 1, "mapped": 0,
+        "shape": {"id": "int"}, "sample": {"id": 77, "serviceNeeded": "Tire Change - Has Spare"}})
+    html = client.get("/integration").text
+    assert "Last time Towbook listed an offer" in html and "Tire Change - Has Spare" in html

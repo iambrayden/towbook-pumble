@@ -8,7 +8,7 @@ from __future__ import annotations
 
 import json
 import logging
-from datetime import date, timedelta
+from datetime import date, datetime, timedelta, timezone
 from typing import Any
 from urllib.parse import urlencode
 
@@ -63,6 +63,7 @@ class TowbookSessionAdapter(Adapter):
         for p in self.offer_paths + self.call_paths:
             check_path(p)
         self.company_id = company_id
+        self.offer_capture: dict[str, Any] | None = None
         self.history_date_format = history_date_format or "%m/%d/%Y"
         self._client = httpx.AsyncClient(
             base_url=TOWBOOK_ORIGIN,
@@ -111,6 +112,8 @@ class TowbookSessionAdapter(Adapter):
         for path in paths:
             data = await self._get(path)
             items = as_list(data, km.list_keys)
+            if kind == Kind.OFFER and (items or (items is None and data)):
+                self._capture_offer(path, data, items)
             if items is None:
                 complete = False
                 log.warning("Towbook %s response had no list under the configured keys", path.split("?")[0])
@@ -125,6 +128,20 @@ class TowbookSessionAdapter(Adapter):
                 seen.add(rec.source_id)
                 records.append(rec)
         return records, complete
+
+    def _capture_offer(self, path: str, data: Any, items: list | None) -> None:
+        mapped = 0
+        for item in items or []:
+            if to_record(Kind.OFFER, item, self.mapping, self.name) is not None:
+                mapped += 1
+        self.offer_capture = {
+            "at": datetime.now(timezone.utc).isoformat(timespec="seconds"),
+            "endpoint": path,
+            "items": len(items) if items is not None else None,
+            "mapped": mapped,
+            "shape": describe_shape(data, max_depth=6),
+            "sample": items[0] if items else (data if isinstance(data, dict) else None),
+        }
 
     async def fetch_snapshot(self) -> Snapshot:
         if not self.mapping.validated:

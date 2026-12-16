@@ -121,3 +121,38 @@ def test_import_fills_missing_call_date(engine, db):
     import_history(engine, [to_record(Kind.CALL, {"id": 7, "createDate": "2026-10-17T20:29:00"}, mapping, "t")])
     with db.session() as s:
         assert s.query(Record).one().received_at.strftime("%Y-%m-%d %H:%M") == "2026-10-18 01:29"
+
+
+def test_offer_list_is_captured_when_towbook_shows_one(tmp_path):
+    import asyncio
+    import httpx
+    from ridgeline_dispatch.adapters.mapping import FieldMapping
+    from ridgeline_dispatch.adapters.towbook_http import TowbookSessionAdapter
+
+    offer = {"id": 991, "provider": "Roadside Protect", "card": "4111111111111111"}
+
+    def handler(request):
+        if request.url.path == "/api/callRequests/":
+            return httpx.Response(200, json=[offer])
+        return httpx.Response(200, json=[])
+
+    mapping = FieldMapping.from_dict({"validated": True, "offer": {"fields": {"source_id": ["id"]}}, "call": {"fields": {"source_id": ["id"]}}})
+    adapter = TowbookSessionAdapter("a=b", mapping, transport=httpx.MockTransport(handler))
+    snap = asyncio.run(adapter.fetch_snapshot())
+    assert len(snap.offers) == 1
+    cap = adapter.offer_capture
+    assert cap["items"] == 1 and cap["mapped"] == 1 and cap["endpoint"] == "/api/callRequests/"
+    assert cap["sample"]["provider"] == "Roadside Protect"
+    assert "4111111111111111" not in str(cap)
+
+
+def test_empty_offer_list_is_not_captured():
+    import asyncio
+    import httpx
+    from ridgeline_dispatch.adapters.mapping import FieldMapping
+    from ridgeline_dispatch.adapters.towbook_http import TowbookSessionAdapter
+
+    mapping = FieldMapping.from_dict({"validated": True, "offer": {"fields": {"source_id": ["id"]}}, "call": {"fields": {"source_id": ["id"]}}})
+    adapter = TowbookSessionAdapter("a=b", mapping, transport=httpx.MockTransport(lambda r: httpx.Response(200, json=[])))
+    asyncio.run(adapter.fetch_snapshot())
+    assert adapter.offer_capture is None

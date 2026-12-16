@@ -14,7 +14,8 @@ document.addEventListener("click", function (e) {
   var el = document.getElementById(id);
   if (!el) return;
   var text = el.textContent;
-  var done = function () { e.target.textContent = "Copied"; setTimeout(function () { e.target.textContent = "Copy probe result"; }, 2000); };
+  var label = e.target.textContent;
+  var done = function () { e.target.textContent = "Copied"; setTimeout(function () { e.target.textContent = label; }, 2000); };
   if (navigator.clipboard && window.isSecureContext) {
     navigator.clipboard.writeText(text).then(done);
   } else {

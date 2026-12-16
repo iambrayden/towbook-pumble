@@ -391,7 +391,16 @@ def create_app(settings: Settings | None = None, db: Database | None = None, box
         mapping_text = json.dumps(mapping, indent=2) if mapping else (example.read_text() if example.exists() else "{}")
         creds = {k: services.store.has_secret(k) for k in ("towbook_cookie", "towbook_username", "towbook_password")}
         probe = getattr(request.app.state, "last_probe", None)
-        return page(request, "integration.html", user, cfg=cfg, adapters=ADAPTERS, mapping_text=mapping_text,
+        cap = cfg.get("offer_capture") or None
+        offer_capture = None
+        if cap:
+            offer_capture = {k: cap.get(k) for k in ("endpoint", "items", "mapped")}
+            try:
+                offer_capture["at"] = datetime.fromisoformat(cap.get("at"))
+            except (TypeError, ValueError):
+                offer_capture["at"] = None
+            offer_capture["detail"] = redact(json.dumps({"shape": cap.get("shape"), "sample": cap.get("sample")}, indent=2, default=str))
+        return page(request, "integration.html", user, cfg=cfg, offer_capture=offer_capture, adapters=ADAPTERS, mapping_text=mapping_text,
                     creds=creds, probe=probe, channels=CHANNELS + ["single"], is_mock=cfg.get("adapter") == "mock",
                     history=services.history.state(), history_running=services.history.running)
 
