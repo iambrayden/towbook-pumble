@@ -163,3 +163,12 @@ def test_security_headers(app_env):
     r = client.get("/login")
     assert r.headers["x-frame-options"] == "DENY"
     assert "frame-ancestors 'none'" in r.headers["content-security-policy"]
+
+
+def test_probe_results_are_shown(app_env):
+    client, *_ = app_env
+    token = login(client, "boss")
+    r = client.post("/integration/probe", data={"csrf": token})
+    assert "Probe finished" in r.text
+    assert "Last probe (keys and types only)" in r.text
+    assert "synthetic SourceRecord list" in r.text

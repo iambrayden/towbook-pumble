@@ -418,7 +418,7 @@ def create_app(settings: Settings | None = None, db: Database | None = None, box
         example = Path(__file__).resolve().parents[1] / "adapters" / "mapping_template.json"
         mapping_text = json.dumps(mapping, indent=2) if mapping else (example.read_text() if example.exists() else "{}")
         creds = {k: services.store.has_secret(k) for k in ("towbook_cookie", "towbook_username", "towbook_password")}
-        probe = request.app.state.__dict__.get("last_probe")
+        probe = getattr(request.app.state, "last_probe", None)
         return page(request, "integration.html", user, cfg=cfg, adapters=ADAPTERS, mapping_text=mapping_text,
                     creds=creds, probe=probe, channels=CHANNELS + ["single"], is_mock=cfg.get("adapter") == "mock")
 
