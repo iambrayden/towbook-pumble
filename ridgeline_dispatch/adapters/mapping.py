@@ -11,6 +11,7 @@ to "awarded" unless the operator has put it there after seeing Towbook report an
 from __future__ import annotations
 
 import json
+import re
 from dataclasses import dataclass, field
 from datetime import datetime, timezone
 from pathlib import Path
@@ -39,6 +40,7 @@ class FieldMapping:
     offer_status: dict[str, str] = field(default_factory=dict)
     call_status: dict[str, str] = field(default_factory=dict)
     payout_zero_is_missing: bool = True
+    payout_from_text: bool = False
 
     @classmethod
     def from_dict(cls, data: dict[str, Any]) -> "FieldMapping":
@@ -64,6 +66,7 @@ class FieldMapping:
             offer_status=offer_status,
             call_status=call_status,
             payout_zero_is_missing=bool(data.get("payout_zero_is_missing", True)),
+            payout_from_text=bool(data.get("payout_from_text", False)),
         )
 
     @classmethod
@@ -71,10 +74,23 @@ class FieldMapping:
         return cls.from_dict(json.loads(path.read_text()))
 
 
+_SELECTOR = re.compile(r"^([A-Za-z_][A-Za-z0-9_]*)\[([A-Za-z_][A-Za-z0-9_]*)=([^\]]*)\]$")
+
+
 def dig(obj: Any, path: str) -> Any:
+    """Dotted lookup. A segment like attributes[attributeId=47] picks the list entry whose key equals the value."""
     cur = obj
     for part in path.split("."):
-        if isinstance(cur, dict):
+        sel = _SELECTOR.match(part)
+        if sel:
+            name, key, want = sel.groups()
+            lst = cur.get(name) if isinstance(cur, dict) else None
+            if not isinstance(lst, list):
+                return None
+            cur = next((x for x in lst if isinstance(x, dict) and str(x.get(key)) == want), None)
+            if cur is None:
+                return None
+        elif isinstance(cur, dict):
             if part not in cur:
                 return None
             cur = cur[part]
@@ -86,6 +102,26 @@ def dig(obj: Any, path: str) -> Any:
         else:
             return None
     return cur
+
+
+_DOLLAR = re.compile(r"\$\s*((?:\d{1,3}(?:,\d{3})+|\d+)(?:\.\d{1,2})?)")
+
+
+def dollar_amounts(text: Any) -> list:
+    if not isinstance(text, str):
+        return []
+    found = []
+    for m in _DOLLAR.finditer(text):
+        amount = parse_money(m.group(1))
+        if amount is not None and amount not in found:
+            found.append(amount)
+    return found
+
+
+def payout_from_text(text: Any):
+    """The single $ amount in the text, or None when there is no amount or more than one different amount."""
+    amounts = dollar_amounts(text)
+    return amounts[0] if len(amounts) == 1 else None
 
 
 def first(obj: Any, paths: list[str]) -> Any:
@@ -163,7 +199,8 @@ def to_record(kind: Kind, item: dict, mapping: FieldMapping, source: str) -> Sou
     if not sid:
         return None
     raw_status = _text(first(item, f.get("status", [])), 128)
-    payout = parse_money(first(item, f.get("payout", [])))
+    raw_payout = first(item, f.get("payout", []))
+    payout = payout_from_text(raw_payout) if mapping.payout_from_text else parse_money(raw_payout)
     if payout is not None and payout == 0 and mapping.payout_zero_is_missing:
         payout = None
     rec = SourceRecord(
@@ -225,3 +262,30 @@ def status_samples(items: list[dict], status_paths: list[str], id_paths: list[st
         if ident and len(entry["examples"]) < per_status:
             entry["examples"].append(ident)
     return sorted(out.values(), key=lambda e: -e["count"])
+
+
+def attribute_summary(items: list[dict], list_key: str = "attributes", id_key: str = "attributeId") -> list[dict]:
+    """Which attribute ids appear on the items, how often, and the value type. No values."""
+    seen: dict[str, dict] = {}
+    for item in items:
+        for attr in item.get(list_key) or []:
+            if not isinstance(attr, dict) or id_key not in attr:
+                continue
+            aid = str(attr.get(id_key))
+            entry = seen.setdefault(aid, {"attributeId": aid, "calls": 0, "value_type": type(attr.get("value")).__name__,
+                                          "keys": sorted(attr.keys())})
+            entry["calls"] += 1
+    return sorted(seen.values(), key=lambda e: -e["calls"])
+
+
+def payout_text_check(items: list[dict], paths: list[str]) -> dict:
+    """How many items have no $ amount, exactly one, or several different ones in the payout text. Counts only."""
+    counts = {"field_missing": 0, "no_amount": 0, "one_amount": 0, "several_amounts": 0}
+    for item in items:
+        val = first(item, paths)
+        if val is None:
+            counts["field_missing"] += 1
+            continue
+        n = len(dollar_amounts(val))
+        counts["no_amount" if n == 0 else "one_amount" if n == 1 else "several_amounts"] += 1
+    return counts

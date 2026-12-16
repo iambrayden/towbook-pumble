@@ -189,3 +189,41 @@ def test_zero_payout_is_treated_as_missing_by_default():
     assert to_record(Kind.OFFER, {"id": 1, "amount": 0.0}, m, "t").payout is None
     m2 = FieldMapping.from_dict({**MAPPING, "payout_zero_is_missing": False})
     assert str(to_record(Kind.OFFER, {"id": 1, "amount": 0}, m2, "t").payout) == "0.00"
+
+
+BILLING = {**MAPPING, "payout_from_text": True,
+           "call": {"list_keys": [], "fields": {"source_id": ["id"], "status": ["status.id"],
+                                                "payout": ["attributes[attributeId=47].value"]}}}
+
+
+def _call(note):
+    attrs = [{"attributeId": 12, "value": "x"}]
+    if note is not None:
+        attrs.append({"attributeId": 47, "value": note})
+    return {"id": 1, "status": {"id": 3}, "attributes": attrs}
+
+
+@pytest.mark.parametrize("note,expected", [
+    ("Agero PO 55 - $85", "85.00"),
+    ("pay $1,250.50 per club", "1250.50"),
+    ("$85 confirmed, $85 again", "85.00"),
+    ("$ 92.5", "92.50"),
+    ("no amount yet", None),
+    ("$85 or $95 if winch", None),
+    ("", None),
+    (None, None),
+])
+def test_payout_from_billing_notes(note, expected):
+    rec = to_record(Kind.CALL, _call(note), FieldMapping.from_dict(BILLING), "t")
+    assert (str(rec.payout) if rec.payout is not None else None) == expected
+
+
+async def test_probe_reports_attribute_ids_and_billing_note_counts():
+    calls = [dict(_call(n), id=i) for i, n in enumerate(["$85", "none", "$5 or $6", None])]
+    rec = Recorder({"/api/callRequests/": httpx.Response(200, json=[]), "/api/calls/": httpx.Response(200, json=calls)})
+    report = await adapter(rec, mapping=BILLING).probe()
+    board = report[1]
+    ids = {a["attributeId"]: a["calls"] for a in board["attribute_ids"]}
+    assert ids == {"12": 4, "47": 3}
+    assert board["payout_text_check"] == {"field_missing": 1, "no_amount": 1, "one_amount": 1, "several_amounts": 1}
+    assert "$85" not in json.dumps(report)

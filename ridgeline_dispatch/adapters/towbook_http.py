@@ -14,7 +14,9 @@ import httpx
 
 from ..logging_utils import register_secret
 from .base import Adapter, AuthExpired, Kind, MappingError, Snapshot, SourceUnavailable
-from .mapping import FieldMapping, as_list, describe_shape, distinct_values, status_samples, to_record
+from .mapping import (
+    FieldMapping, as_list, attribute_summary, describe_shape, distinct_values, payout_text_check, status_samples, to_record,
+)
 from .readonly import TOWBOOK_ORIGIN, check_path, check_request
 
 log = logging.getLogger(__name__)
@@ -146,6 +148,9 @@ class TowbookSessionAdapter(Adapter):
                     entry["status_values"] = distinct_values(items, km.fields.get("status", []))
                     entry["status_samples"] = status_samples(
                         items, km.fields.get("status", []), km.fields.get("call_number", []) + km.fields.get("source_id", []))
+                    entry["attribute_ids"] = attribute_summary(items)
+                    if self.mapping.payout_from_text and km.fields.get("payout"):
+                        entry["payout_text_check"] = payout_text_check(items, km.fields["payout"])
                 except Exception as exc:
                     entry["ok"] = False
                     entry["error"] = str(exc)
