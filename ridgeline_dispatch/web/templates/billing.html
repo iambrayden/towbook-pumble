@@ -5,7 +5,7 @@
 <dl class="figs">
   <div><dt>Waiting for an invoice</dt><dd>{{ sums.queue }}<small>{{ sums.queue_amount|money }}</small></dd></div>
   <div><dt>Unpaid invoices</dt><dd>{{ sums.open }}<small>{{ sums.open_amount|money }} due</small></dd></div>
-  <div><dt>Paid</dt><dd>{{ sums.paid }}</dd></div>
+  <div><dt>Paid invoices</dt><dd>{{ sums.paid }}<small>{{ sums.paid_amount|money }} received</small></dd></div>
 </dl>
 {% set aq = ('&account=' ~ (account|urlencode)) if account else '' %}
 <nav class="chips">

@@ -455,7 +455,8 @@ def register(app: FastAPI, h: SimpleNamespace) -> None:
         sums = {
             "queue": len(queue), "queue_amount": sum((m.payout for _, m in queue if m.payout is not None), ZERO),
             "open": len(open_), "open_amount": sum((m.balance for _, m in open_), ZERO),
-            "paid": len([1 for _, m in rows if m.invoice_status == "paid"]),
+            "paid": sum(1 for _, m in rows if m.invoice_status == "paid"),
+            "paid_amount": sum((m.payments for _, m in rows if m.invoice_status == "paid"), ZERO),
         }
         ledgers = {}
         with db.session() as s:
