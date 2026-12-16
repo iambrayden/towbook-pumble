@@ -8,10 +8,11 @@ from dataclasses import dataclass, field
 from datetime import datetime, timedelta, timezone
 from decimal import Decimal
 
-from sqlalchemy import and_, select
+from sqlalchemy import and_, or_, select
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import Session
 
+from .adapters.mapping import is_placeholder_service
 from .adapters.base import CALL_TERMINAL, OFFER_TERMINAL, CallStatus, Kind, OfferStatus, Snapshot, SourceRecord
 from .commission import parse_percent, split_payout
 from .sensitive import scrub
@@ -281,7 +282,7 @@ class SyncEngine:
 
 def import_history(engine: "SyncEngine", records: list[SourceRecord], now: datetime | None = None) -> tuple[int, int]:
     """Store past calls without events or posts. Calls Ridgeline already has are left as they are, except
-    that a missing payout is filled in when Towbook now reports one."""
+    that a missing payout or a 'See Notes' service is filled in when Towbook now has a better value."""
     now = now or datetime.now(timezone.utc)
     rate = parse_percent(engine.store.get("driver_commission_percent") or "65")
     inserted = skipped = 0
@@ -290,15 +291,19 @@ def import_history(engine: "SyncEngine", records: list[SourceRecord], now: datet
         existing: set[str] = set()
         for i in range(0, len(ids), 500):
             existing |= set(s.scalars(select(Record.source_id).where(and_(Record.kind == "call", Record.source_id.in_(ids[i:i + 500])))))
-        unpriced: dict[str, Record] = {}
+        incomplete: dict[str, Record] = {}
         for i in range(0, len(ids), 500):
-            for row in s.scalars(select(Record).where(and_(Record.kind == "call", Record.payout.is_(None),
-                                                           Record.source_id.in_(ids[i:i + 500])))):
-                unpriced[row.source_id] = row
+            q = select(Record).where(and_(Record.kind == "call", Record.source_id.in_(ids[i:i + 500]),
+                                          or_(Record.payout.is_(None), Record.service.is_(None), Record.service.ilike("see notes%"))))
+            for row in s.scalars(q):
+                incomplete[row.source_id] = row
         for rec in records:
-            if rec.kind == Kind.CALL and rec.source_id in unpriced and rec.payout is not None:
-                row = unpriced.pop(rec.source_id)
-                engine._apply_split(row, rec.payout, rate)
+            row = incomplete.get(rec.source_id) if rec.kind == Kind.CALL else None
+            if row is not None:
+                if row.payout is None and rec.payout is not None:
+                    engine._apply_split(row, rec.payout, rate)
+                if rec.service and not is_placeholder_service(rec.service) and (row.service is None or is_placeholder_service(row.service)):
+                    row.service = rec.service
                 skipped += 1
                 continue
             if rec.kind != Kind.CALL or rec.source_id in existing:

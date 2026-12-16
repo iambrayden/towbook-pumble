@@ -102,7 +102,7 @@ def compute(rec: Record, led: CallLedger | None, payments: Decimal, paid: Decima
     closed = bool(led and led.closed_reason)
     if closed:
         status = "closed"
-    elif not invoice_number:
+    elif not invoice_number and payments <= ZERO:
         status = "not_invoiced"
     elif inv_amount is None:
         status = "no_amount"
@@ -112,7 +112,7 @@ def compute(rec: Record, led: CallLedger | None, payments: Decimal, paid: Decima
         status = "partial"
     else:
         status = "paid"
-    balance = None if (inv_amount is None or closed or not invoice_number) else inv_amount - payments
+    balance = None if (inv_amount is None or closed or (not invoice_number and payments <= ZERO)) else inv_amount - payments
     finished = rec.status in FINISHED
     tracked = start is None or call_date(rec).date() >= start
     owed = (driver_pay - paid) if (driver_pay is not None and finished and tracked) else None
@@ -212,6 +212,37 @@ def create_payout(s: Session, driver: str, record_ids: list[int], paid_on: date,
         i.payout_id = payout.id
         s.add(i)
     return payout
+
+
+def pay_calls(s: Session, record_ids: list[int], paid_on: date, method: str, store, username: str) -> list[DriverPayout]:
+    """Marks calls paid to their drivers: one payout per driver for what each call still owes. Calls with
+    nothing owed are skipped."""
+    records = list(s.scalars(select(Record).where(and_(Record.id.in_(record_ids), Record.kind == "call")))) if record_ids else []
+    money = load_money(s, records, store)
+    by_driver: dict[str, list[int]] = defaultdict(list)
+    for rec in records:
+        m = money[rec.id]
+        if m.driver and m.driver_owed is not None and m.driver_owed > ZERO:
+            by_driver[m.driver].append(rec.id)
+    return [create_payout(s, driver, ids, paid_on, method, "", "", [], store, username) for driver, ids in sorted(by_driver.items())]
+
+
+def unpay_call(s: Session, record_id: int, username: str) -> int:
+    """Voids the payouts that cover only this call. A payout shared with other calls is left alone."""
+    q = (select(DriverPayout).join(DriverPayoutItem, DriverPayoutItem.payout_id == DriverPayout.id)
+         .where(and_(DriverPayoutItem.record_id == record_id, DriverPayout.voided.is_(False))))
+    payouts = list(s.scalars(q).unique())
+    if not payouts:
+        raise LedgerError("This call has no payout to undo")
+    for p in payouts:
+        others = s.scalar(select(func.count(DriverPayoutItem.id)).where(and_(DriverPayoutItem.payout_id == p.id,
+                                                                             DriverPayoutItem.record_id != record_id)))
+        if others or s.scalar(select(func.count(DriverPayoutItem.id)).where(and_(DriverPayoutItem.payout_id == p.id,
+                                                                                 DriverPayoutItem.record_id.is_(None)))):
+            raise LedgerError(f"Payout {p.id} also covers other calls or adjustments. Void it from the payout page.")
+    for p in payouts:
+        void_payout(s, p.id, username)
+    return len(payouts)
 
 
 def void_payout(s: Session, payout_id: int, username: str) -> DriverPayout:

@@ -90,3 +90,15 @@ If an offer drops out of the request list without a terminal status, it is poste
 - Imported calls use the same field mapping (including billing-note payouts) and are kept when old history is cleaned up.
 - Call dates come from `received_at`. Towbook's `createDate` has no timezone, so it is ignored unless the mapping sets `"naive_time_zone"` (for example `"America/Chicago"`). Check one call's time in the dashboard against Towbook before relying on it.
 - Offers are not included: the search covers calls only, and declined or expired offers from before Ridgeline was installed cannot be recovered this way.
+
+## Payout fallbacks and services from notes
+
+`payout` can list several paths. They are tried in order and the first real amount wins: text fields count only with exactly one `$` amount (when `payout_from_text` is true), number fields are read as they are, and zero is skipped when `payout_zero_is_missing` is true. For example:
+
+```json
+"payout": ["attributes[attributeId=47].value", "invoiceTotal"]
+```
+
+When the service is a placeholder such as `See Notes...`, the service is read from a `Service Needed: ...` line in the call notes (`notes` by default; set `service_notes` to another path). `Service Needed: Tire Change - Has Spare` becomes `Tire Change`.
+
+Re-running the history import fills in missing payouts and placeholder services on calls already stored. Everything else on those calls is left alone.

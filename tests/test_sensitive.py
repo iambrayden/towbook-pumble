@@ -83,3 +83,22 @@ def test_migration_scrubs_existing_rows(db):
         m0004_scrub_card_data(conn)
     with db.session() as s:
         assert "4111111111111111" not in s.query(Record).one().raw_json
+
+
+def test_service_read_from_notes_when_placeholder(engine, db):
+    mapping = FieldMapping.from_dict({"validated": True, "payout_from_text": True,
+                                      "call": {"fields": {"source_id": "id", "service": "reason.name"}}})
+    item = {"id": 5, "reason": {"name": "See Notes..."},
+            "notes": "Service Needed: Tire Change - Has Spare\t\t\nBreakdown Reason: Tires"}
+    assert to_record(Kind.CALL, item, mapping, "t").service == "Tire Change"
+    assert to_record(Kind.CALL, dict(item, notes="nothing here"), mapping, "t").service == "See Notes..."
+    assert to_record(Kind.CALL, dict(item, reason={"name": "Jump Start"}), mapping, "t").service == "Jump Start"
+    import_history(engine, [to_record(Kind.CALL, dict(item, notes=""), mapping, "t")])
+    import_history(engine, [to_record(Kind.CALL, item, mapping, "t")])
+    with db.session() as s:
+        assert s.query(Record).one().service == "Tire Change"
+
+
+def test_short_expiry_removed():
+    assert scrub_text("Amount: $56.14, CCN: 4111111111111111, Exp: 1226, CCV: 376") == \
+        "Amount: $56.14, CCN: [card removed], Exp: [removed], CCV: [removed]"

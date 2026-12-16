@@ -11,7 +11,7 @@ CARD_REMOVED = "[card removed]"
 _CARD = re.compile(r"(?<![\d.])(?:\d[ -]?){12,18}\d(?![\d]|\.\d)")
 _LABELED_CARD = re.compile(r"\b(CCN|CC\s*#|card(?:\s+(?:number|no\.?|#))?)(\s*[:#=]?\s*)(?:\d[ -]?){11,18}\d\b", re.IGNORECASE)
 _CODE = re.compile(r"\b(CCV2?|CVV2?|CVC2?|CID|CSC|security\s+code)(\s*[:#=]?\s*)\d{3,4}\b", re.IGNORECASE)
-_EXPIRY = re.compile(r"\b(exp(?:iry|iration)?(?:\s+date)?)(\s*[:#=]?\s*)(\d{4}-\d{2}-\d{2}(?:[ T]\d{2}:\d{2}(?::\d{2})?)?|\d{1,2}\s*/\s*\d{2,4})",
+_EXPIRY = re.compile(r"\b(exp(?:iry|iration)?(?:\s+date)?)(\s*[:#=]?\s*)(\d{4}-\d{2}-\d{2}(?:[ T]\d{2}:\d{2}(?::\d{2})?)?|\d{1,2}\s*/\s*\d{2,4}|\d{4}\b)",
                      re.IGNORECASE)
 
 

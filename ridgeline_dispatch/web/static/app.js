@@ -32,14 +32,14 @@ document.addEventListener("click", function (e) {
 (function () {
   var table = document.querySelector("[data-sum-table]");
   var out = document.querySelector("[data-sum-out]");
-  if (!table || !out) return;
+  if (!table) return;
   var boxes = table.querySelectorAll("input[data-amount]");
   var all = table.querySelector("[data-check-all]");
   function cents(v) { var n = Math.round(parseFloat(v) * 100); return isNaN(n) ? 0 : n; }
   function update() {
     var total = 0;
     boxes.forEach(function (b) { if (b.checked) total += cents(b.getAttribute("data-amount")); });
-    out.textContent = "$" + (total / 100).toLocaleString("en-US", { minimumFractionDigits: 2, maximumFractionDigits: 2 });
+    if (out) out.textContent = "$" + (total / 100).toLocaleString("en-US", { minimumFractionDigits: 2, maximumFractionDigits: 2 });
   }
   table.addEventListener("change", function (e) {
     if (e.target === all) boxes.forEach(function (b) { b.checked = all.checked; });

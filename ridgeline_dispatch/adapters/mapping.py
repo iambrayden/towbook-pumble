@@ -23,7 +23,7 @@ from .base import CallStatus, Kind, OfferStatus, SourceRecord
 
 SAFE_FIELDS = (
     "source_id", "call_number", "status", "account", "service", "pickup", "destination",
-    "vehicle", "driver", "eta_minutes", "payout", "linked_id", "is_manual", "received_at", "expires_at",
+    "vehicle", "driver", "eta_minutes", "payout", "linked_id", "is_manual", "received_at", "expires_at", "service_notes",
 )
 
 
@@ -227,6 +227,34 @@ def map_status(kind: Kind, raw: str | None, mapping: FieldMapping) -> str:
     return table.get(raw.strip().lower(), "unknown")
 
 
+_PLACEHOLDER_SERVICE = re.compile(r"^\s*see\s+notes\b", re.IGNORECASE)
+_SERVICE_IN_NOTES = re.compile(r"^\s*Service\s+Needed\s*:\s*([^\t\r\n]+)", re.IGNORECASE | re.MULTILINE)
+
+
+def service_from_notes(notes: Any) -> str | None:
+    """'Service Needed: Tire Change - Has Spare' gives 'Tire Change'."""
+    if not isinstance(notes, str):
+        return None
+    m = _SERVICE_IN_NOTES.search(notes)
+    if not m:
+        return None
+    text = m.group(1).split(" - ")[0].strip(" .")
+    return text[:255] or None
+
+
+def is_placeholder_service(value: str | None) -> bool:
+    return bool(value and _PLACEHOLDER_SERVICE.match(value))
+
+
+def resolve_service(item: dict, f: dict) -> str | None:
+    service = _text(first(item, f.get("service", [])))
+    if service is None or is_placeholder_service(service):
+        from_notes = service_from_notes(first(item, f.get("service_notes", ["notes"])))
+        if from_notes:
+            return from_notes
+    return service
+
+
 def resolve_payout(item: dict, paths: list[str], mapping: FieldMapping):
     """Tries each payout path in order and keeps the first real amount. Text such as a billing note
     counts only when it holds exactly one $ amount; a number field is read as it is."""
@@ -260,7 +288,7 @@ def to_record(kind: Kind, item: dict, mapping: FieldMapping, source: str) -> Sou
         source=source,
         call_number=_text(first(item, f.get("call_number", [])), 64),
         account=_text(first(item, f.get("account", []))),
-        service=_text(first(item, f.get("service", []))),
+        service=resolve_service(item, f),
         pickup=_text(first(item, f.get("pickup", []))),
         destination=_text(first(item, f.get("destination", []))),
         vehicle=_text(first(item, f.get("vehicle", []))),

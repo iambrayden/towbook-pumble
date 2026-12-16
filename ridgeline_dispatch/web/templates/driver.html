@@ -12,7 +12,7 @@
 </dl>
 
 {% if driver_name %}
-<form method="post" action="/payouts" data-confirm="Record this payout? Make sure the money has actually been sent.">
+<form method="post" action="/payouts">
 <input type="hidden" name="csrf" value="{{ user.csrf }}"><input type="hidden" name="driver" value="{{ driver_name }}">
 <div class="cols wide-left">
 <section class="panel flush">
@@ -34,12 +34,13 @@
   </tbody></table></div>
 </section>
 <section class="panel">
-  <h2>Record a payout</h2>
+  <h2>Mark paid</h2>
   <dl class="ledger"><dt>Selected calls</dt><dd data-sum-out>{{ summary.owed|money }}</dd></dl>
   <div class="row">
     <div><label>Paid on</label><input type="date" name="paid_on" value="{{ today.isoformat() }}"></div>
     <div><label>Method</label><select name="method">{% for x in methods %}<option value="{{ x }}">{{ x|upper if x == 'ach' else x|capitalize }}</option>{% endfor %}</select></div>
   </div>
+  <details style="margin-top:12px"><summary class="small">Reference, bonus or deduction</summary>
   <label>Reference</label><input type="text" name="reference" placeholder="Check # or transfer id">
   <h3>Adjustments</h3>
   <p class="small faint" style="margin:0">A bonus, fuel advance or deduction. Use a minus sign to take money off.</p>
@@ -47,8 +48,8 @@
   <div class="row"><div style="flex:2"><input type="text" name="adj_desc_{{ i }}" placeholder="Description" aria-label="Adjustment {{ i }} description"></div><div><input class="money" type="text" name="adj_amount_{{ i }}" placeholder="0.00" inputmode="decimal" aria-label="Adjustment {{ i }} amount"></div></div>
   {% endfor %}
   <label>Note</label><input type="text" name="note">
-  <p style="margin-bottom:0"><button type="submit">Record payout</button></p>
-  <p class="small faint">This records money you already sent. Ridgeline Admin does not move money.</p>
+  </details>
+  <p style="margin-bottom:0"><button type="submit">Mark selected paid</button></p>
 </section>
 </div>
 </form>

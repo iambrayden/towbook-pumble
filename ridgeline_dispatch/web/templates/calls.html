@@ -30,10 +30,20 @@
 </dl>
 {% endif %}
 
+{% if fin %}
+<form id="bulkpay" class="row" method="post" action="/calls/driver-paid" style="margin-bottom:10px">
+  <input type="hidden" name="csrf" value="{{ user.csrf }}"><input type="hidden" name="next" value="/calls?{{ qs }}&page_no={{ page_no }}">
+  <div class="fit small muted" style="align-self:center">Tick calls, then</div>
+  <div class="fit"><button type="submit">Mark paid to driver</button></div>
+  <div class="fit"><input type="date" name="paid_on" value="{{ today.isoformat() }}" aria-label="Paid on"></div>
+  <div class="fit"><select name="method" aria-label="Method">{% for x in payout_methods %}<option value="{{ x }}">{{ x|upper if x == 'ach' else x|capitalize }}</option>{% endfor %}</select></div>
+</form>
+{% endif %}
 <section class="panel flush">
 <div class="tablewrap">
-<table>
+<table data-sum-table>
 <thead><tr>
+  {% if fin %}<th style="width:30px"><input type="checkbox" data-check-all aria-label="Select all owed calls"></th>{% endif %}
   <th>Date</th><th>Call</th><th>Status</th><th>Account</th><th>Service</th>
   {% if not fin %}<th>Pickup</th>{% endif %}
   <th>Driver</th>
@@ -44,6 +54,7 @@
 <tbody>
 {% for r, m in rows %}
 <tr>
+  {% if fin %}<td>{% if m.driver and m.driver_owed is not none and m.driver_owed > 0 %}<input type="checkbox" form="bulkpay" name="rid" value="{{ r.id }}" data-amount="{{ m.driver_owed }}" aria-label="Paid {{ m.driver }} for call {{ r.call_number or r.source_id }}">{% endif %}</td>{% endif %}
   <td class="date">{{ (r.received_at or r.first_seen_at)|lt('%m/%d/%y %I:%M%p') }}</td>
   <td class="id"><a href="/calls/{{ r.id }}">{{ r.call_number or r.source_id }}</a>{% if r.imported %} <span class="faint small" title="Imported from history">h</span>{% endif %}</td>
   <td><span class="tag {{ r.status }}">{{ status_label(r.status, r.raw_status) }}</span></td>
@@ -59,7 +70,7 @@
   <td>{% if m.finished %}<span class="tag {{ m.driver_pay_state }}">{{ pay_states[m.driver_pay_state] }}</span>{% endif %}</td>
   {% endif %}
 </tr>
-{% else %}<tr><td colspan="12" class="empty">No calls match these filters. Try a wider date range or <a href="/calls?from=&to=">all dates</a>.</td></tr>{% endfor %}
+{% else %}<tr><td colspan="13" class="empty">No calls match these filters. Try a wider date range or <a href="/calls?from=&to=">all dates</a>.</td></tr>{% endfor %}
 </tbody></table>
 </div>
 {% if pages > 1 %}

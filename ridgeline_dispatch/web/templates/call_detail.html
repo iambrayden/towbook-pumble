@@ -84,59 +84,75 @@
       <dt class="total">Balance</dt><dd class="total {{ 'owed' if m.balance and m.balance > 0 }}">{{ m.balance|money if m.balance is not none else '' }}</dd>
       {% endif %}
     </dl>
-    <hr>
-    <dl class="ledger">
-      <dt>Driver ({{ m.driver or 'unassigned' }})</dt><dd>{% if m.finished %}<span class="tag {{ m.driver_pay_state }}">{{ pay_states[m.driver_pay_state] }}</span>{% endif %}</dd>
-      <dt>Paid to driver</dt><dd>{{ m.driver_paid|money }}</dd>
-      {% if m.driver_owed is not none %}<dt class="total">Still owed</dt><dd class="total {{ 'owed' if m.driver_owed > 0 }}">{{ m.driver_owed|money }}</dd>{% endif %}
-    </dl>
-    {% if items %}<p class="small muted" style="margin-bottom:0">{% for it, p in items %}<a href="/payouts/{{ p.id }}">Payout #{{ p.id }}</a> {{ p.paid_on.strftime('%m/%d/%Y') }} {{ it.amount|money }}{% if p.voided %} <span class="neg">void</span>{% endif %}{{ '; ' if not loop.last }}{% endfor %}</p>{% endif %}
-    {% if m.driver_owed is not none and m.driver_owed > 0 and m.driver %}<p style="margin-bottom:0"><a class="btn small" href="/driver?name={{ m.driver|urlencode }}">Pay {{ m.driver }}</a></p>{% endif %}
   </section>
 
   <section class="panel">
-    <h2>Payments received</h2>
+    <h2>Driver pay</h2>
+    <dl class="ledger">
+      <dt>{{ m.driver or 'No driver' }}</dt><dd>{% if m.finished %}<span class="tag {{ m.driver_pay_state }}">{{ pay_states[m.driver_pay_state] }}</span>{% endif %}</dd>
+      <dt>Paid to driver</dt><dd>{{ m.driver_paid|money }}</dd>
+      {% if m.driver_owed is not none and m.driver_owed > 0 %}<dt>Still owed</dt><dd class="owed">{{ m.driver_owed|money }}</dd>{% endif %}
+    </dl>
+    {% if items %}<p class="small muted" style="margin:8px 0 0">{% for it, p in items %}Paid {{ p.paid_on.strftime('%m/%d/%Y') }}, {{ it.amount|money }} <a href="/payouts/{{ p.id }}">#{{ p.id }}</a>{% if p.voided %} <span class="neg">undone</span>{% endif %}{{ '; ' if not loop.last }}{% endfor %}</p>{% endif %}
+    {% if m.driver_owed is not none and m.driver_owed > 0 and m.driver %}
+    <form class="row" method="post" action="/calls/{{ r.id }}/driver-paid" style="margin-top:10px">
+      <input type="hidden" name="csrf" value="{{ user.csrf }}">
+      <div><label>Paid on</label><input type="date" name="paid_on" value="{{ today.isoformat() }}"></div>
+      <div class="fit"><button type="submit">Mark paid to {{ m.driver }}</button></div>
+    </form>
+    {% elif m.driver_paid > 0 %}
+    <form method="post" action="/calls/{{ r.id }}/driver-unpaid" style="margin-top:10px" data-confirm="Undo the driver payment on this call?">
+      <input type="hidden" name="csrf" value="{{ user.csrf }}"><button class="ghost small" type="submit">Undo driver payment</button>
+    </form>
+    {% elif m.finished and not m.driver %}<p class="small faint">Set the driver under More options to track their pay.</p>{% endif %}
+  </section>
+
+  <section class="panel">
+    <h2>Customer payment</h2>
     {% if payments %}
     <table><tbody>
     {% for p in payments %}
-      <tr><td class="date">{{ p.received_on.strftime('%m/%d/%Y') }}</td><td>{{ p.method|upper }}{% if p.reference %} <span class="faint">{{ p.reference }}</span>{% endif %}</td><td class="num">{{ p.amount|money }}</td>
+      <tr><td class="date">{{ p.received_on.strftime('%m/%d/%Y') }}</td><td>{{ p.method|upper if p.method == 'ach' else p.method|capitalize }}{% if p.reference %} <span class="faint">{{ p.reference }}</span>{% endif %}</td><td class="num">{{ p.amount|money }}</td>
       <td><form class="inline" method="post" action="/payments/{{ p.id }}/delete" data-confirm="Remove this payment of {{ p.amount|money }}?"><input type="hidden" name="csrf" value="{{ user.csrf }}"><button class="danger small" type="submit">Remove</button></form></td></tr>
     {% endfor %}
     </tbody></table>
-    {% else %}<p class="muted small">No payments recorded.</p>{% endif %}
+    {% endif %}
     <form method="post" action="/calls/{{ r.id }}/payments">
       <input type="hidden" name="csrf" value="{{ user.csrf }}">
       <div class="row">
-        <div><label>Amount</label><input class="money" type="text" name="amount" inputmode="decimal" value="{{ m.balance if m.balance and m.balance > 0 else '' }}" required></div>
-        <div><label>Received</label><input type="date" name="received_on" value="{{ today.isoformat() }}"></div>
-        <div><label>Method</label><select name="method">{% for x in payment_methods %}<option value="{{ x }}">{{ x|upper if x in ('ach',) else x|capitalize }}</option>{% endfor %}</select></div>
+        <div><label>RelayFi invoice #</label><input class="code" type="text" name="invoice_number" maxlength="64" value="{{ led.invoice_number if led and led.invoice_number else '' }}"></div>
+        <div><label>Amount</label><input class="money" type="text" name="amount" inputmode="decimal" value="{{ m.balance if m.balance is not none and m.balance > 0 else (m.payout if m.payout is not none and not payments else '') }}"></div>
       </div>
-      <div class="row"><div><label>Reference</label><input type="text" name="reference" placeholder="Check # or RelayFi transfer"></div><div class="fit"><button type="submit">Record payment</button></div></div>
+      <div class="row">
+        <div><label>Received</label><input type="date" name="received_on" value="{{ today.isoformat() }}"></div>
+        <div><label>Method</label><select name="method">{% for x in payment_methods %}<option value="{{ x }}">{{ x|upper if x == 'ach' else x|capitalize }}</option>{% endfor %}</select></div>
+      </div>
+      <p style="margin-bottom:0"><button type="submit">Record payment</button>
+      <button class="ghost" type="submit" formaction="/calls/{{ r.id }}/invoice" formnovalidate>Save invoice # only</button></p>
     </form>
   </section>
 
-  <form class="panel" method="post" action="/calls/{{ r.id }}/books">
+  <details class="panel">
+  <summary>More options: overrides, close without payment, notes</summary>
+  <form method="post" action="/calls/{{ r.id }}/books" style="margin-top:10px">
     <input type="hidden" name="csrf" value="{{ user.csrf }}">
-    <h2>RelayFi invoice and adjustments</h2>
+    <input type="hidden" name="invoice_number" value="{{ led.invoice_number if led and led.invoice_number else '' }}">
     <div class="row">
-      <div><label>Invoice number</label><input class="code" type="text" name="invoice_number" value="{{ led.invoice_number if led and led.invoice_number else '' }}" maxlength="64"></div>
       <div><label>Invoice date</label><input type="date" name="invoice_date" value="{{ led.invoice_date.isoformat() if led and led.invoice_date else '' }}"></div>
-    </div>
-    <div class="row">
       <div><label>Invoice amount</label><input class="money" type="text" name="invoice_amount" inputmode="decimal" value="{{ led.invoice_amount if led and led.invoice_amount else '' }}" placeholder="{{ m.payout if m.payout is not none else '' }}"></div>
-      <div><label>Close without payment</label><select name="closed_reason">{% for k, v in closed_reasons.items() %}<option value="{{ k }}" {{ 'selected' if led and (led.closed_reason or '') == k }}>{{ v or 'No, keep open' }}</option>{% endfor %}</select></div>
     </div>
+    <label>Close without payment</label><select name="closed_reason">{% for k, v in closed_reasons.items() %}<option value="{{ k }}" {{ 'selected' if led and (led.closed_reason or '') == k }}>{{ v or 'No, keep open' }}</option>{% endfor %}</select>
     {% if same_invoice %}<p class="small muted">Same invoice number on: {% for o in same_invoice %}<a href="/calls/{{ o.id }}">{{ o.call_number or o.source_id }}</a>{{ ', ' if not loop.last }}{% endfor %}</p>{% endif %}
-    <h3>Overrides</h3>
-    <p class="small faint" style="margin:0">Leave blank to use the Towbook billing note and the commission rate.</p>
     <div class="row">
       <div><label>Payout</label><input class="money" type="text" name="payout_override" inputmode="decimal" value="{{ led.payout_override if led and led.payout_override else '' }}" placeholder="{{ r.payout or '' }}"></div>
       <div><label>Driver pay</label><input class="money" type="text" name="driver_pay_override" inputmode="decimal" value="{{ led.driver_pay_override if led and led.driver_pay_override else '' }}"></div>
       <div><label>Driver</label><input type="text" name="driver_override" value="{{ led.driver_override if led and led.driver_override else '' }}" placeholder="{{ r.driver or '' }}"></div>
     </div>
+    <p class="small faint" style="margin:4px 0 0">Leave payout, driver pay and driver blank to use what Towbook reports.</p>
     <label>Notes</label><textarea name="admin_notes" style="font-family:var(--body);font-size:14px;min-height:70px">{{ led.admin_notes if led and led.admin_notes else '' }}</textarea>
     <p style="margin-bottom:0"><button type="submit">Save</button>{% if led and led.updated_by %} <span class="small faint">Last saved by {{ led.updated_by }}, {{ led.updated_at|lt('%m/%d %I:%M %p') }}</span>{% endif %}</p>
   </form>
+  </details>
 {% endif %}
 </div>
 </div>

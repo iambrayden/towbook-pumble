@@ -4,7 +4,7 @@ These pages are for admins only. Dispatchers and viewers never see payouts, comp
 
 ## Where the numbers come from
 
-- **Payout** is the dollar amount in the Towbook billing note (attribute 47 in the current mapping). If the note has no single amount, the payout is `Pending`.
+- **Payout** is the dollar amount in the Towbook billing note (attribute 47 in the current mapping). If the note has no single dollar amount, the next payout field in the mapping is used (for example `invoiceTotal`). If none has an amount, the payout is `Pending`.
 - **Driver pay** is the commission percentage of the payout (65% unless changed in Settings), rounded to the cent.
 - **Company share** is the payout minus driver pay.
 
@@ -14,23 +14,23 @@ On any call page an admin can override the payout, the driver pay or the driver 
 
 Settings → Bookkeeping. Calls before this date still appear in reports, but they are not listed as needing an invoice and their driver pay is not counted as owed. Set it to the day you started using Ridgeline Admin so years of imported history do not show up as unpaid.
 
-## Billing (RelayFi)
+## Customer payments (RelayFi)
 
-1. **Needs invoice** lists completed calls without an invoice number, oldest first. Type the RelayFi invoice number next to each call you billed, pick the invoice date, and press **Save invoice numbers**. Rows left empty are skipped. Several calls can share one invoice number.
-2. **Unpaid** lists invoiced calls with a balance. When RelayFi shows the money arrived, record it on that row: the amount defaults to the balance. Partial payments are fine.
-3. A call can be closed without payment (written off, no charge, paid outside Ridgeline) from its page.
+On a call page, the **Customer payment** box takes the RelayFi invoice number and the payment together: type the invoice number, check the amount (it starts at the payout), and press **Record payment**. **Save invoice # only** stores the number before the money arrives. Partial payments are fine.
 
-The invoice amount defaults to the payout. Set it on the call page if the RelayFi invoice was for a different amount.
+The **Billing** page lists completed calls without an invoice number (you can type numbers for many calls at once) and invoices that still have a balance, with a payment line on each.
+
+Close without payment (written off, no charge, paid outside Ridgeline), invoice date and amount, overrides and notes are under **More options** on the call page.
 
 ## Driver pay
 
-**Driver pay** shows what each driver is owed on finished calls. Open a driver to see the owed calls, tick the ones you paid, add any bonus or deduction (use a minus sign for a deduction), and press **Record payout**. The payout gets a statement page you can print.
+- On a call page, press **Mark paid to <driver>**. **Undo driver payment** reverses it.
+- On the **Calls** list, tick the calls you paid and press **Mark paid to driver**. One payout is recorded per driver.
+- On a driver's page, owed calls are ticked already; press **Mark selected paid**. Reference numbers and bonus or deduction lines are optional, under the details link.
 
-- A call cannot be paid twice. Once its owed amount is covered it drops off the list.
-- If Towbook later raises the payout, the difference shows as owed again (`Partly paid`).
-- A payout recorded by mistake can be voided. It stays in the history marked void and its calls show as owed again.
+A call cannot be paid twice. If Towbook later raises the payout, the difference shows as owed again. A payout covering several calls is undone from its payout page.
 
-Drivers are matched by the name Towbook reports. If a call has the wrong driver, set the driver on the call page.
+Drivers are matched by the name Towbook reports. If a call has the wrong driver, set it under More options on the call page.
 
 ## Reports
 
@@ -43,3 +43,7 @@ Pick a range (this month, last month, last 90 days, this year, last 12 months, a
 Calls and their bookkeeping are never deleted by the retention job. Only expired offers, old Pumble posts and events are cleaned up. Raw Towbook data is cleared after the raw retention period; bookkeeping does not need it.
 
 Every change on these pages is written to the audit log under Users.
+
+## Card numbers
+
+Motor club billing notes can contain a card number, expiry and security code. Ridgeline Admin removes them as soon as Towbook data is read, before anything is stored, shown or logged, and cleans data stored by earlier versions on upgrade. The dollar amount in the note is kept.

@@ -258,3 +258,47 @@ def test_call_books_form_and_reports(app_env):
 def test_brand_name(app_env):
     client, *_ = app_env
     assert "Ridgeline Admin" in client.get("/login").text
+
+
+def test_one_click_driver_paid_and_undo(app_env):
+    client, app, mock, db = app_env
+    _, rid = seed_web(app)
+    other = add_call(db, "w2", payout="100.00", driver="Alex", when=datetime.now(timezone.utc) - timedelta(days=1))
+    token = login(client, "boss")
+    r = client.post(f"/calls/{rid}/driver-paid", data={"csrf": token})
+    assert "Marked paid to driver: Sam $130.00" in r.text
+    assert "Undo driver payment" in r.text
+    assert "Nothing is owed" in client.post(f"/calls/{rid}/driver-paid", data={"csrf": token}).text
+    r = client.post(f"/calls/{rid}/driver-unpaid", data={"csrf": token})
+    assert "Driver payment undone" in r.text and "Mark paid to Sam" in r.text
+    r = client.post("/calls/driver-paid", data={"csrf": token, "rid": [str(rid), str(other)], "next": "/calls"})
+    assert "Sam $130.00" in r.text and "Alex $65.00" in r.text
+    with db.session() as s:
+        assert s.query(DriverPayout).filter_by(voided=False).count() == 2
+
+
+def test_unpay_refuses_shared_payout(app_env):
+    client, app, mock, db = app_env
+    _, rid = seed_web(app)
+    second = add_call(db, "w3", payout="100.00", when=datetime.now(timezone.utc) - timedelta(days=1))
+    token = login(client, "boss")
+    client.post("/calls/driver-paid", data={"csrf": token, "rid": [str(rid), str(second)]})
+    assert "also covers other calls" in client.post(f"/calls/{rid}/driver-unpaid", data={"csrf": token}).text
+
+
+def test_payment_box_takes_invoice_number(app_env):
+    client, app, mock, db = app_env
+    _, rid = seed_web(app)
+    token = login(client, "boss")
+    r = client.post(f"/calls/{rid}/payments", data={"csrf": token, "invoice_number": "RF-55", "amount": "200", "method": "ach"})
+    assert "Payment of $200.00 recorded" in r.text and 'value="RF-55"' in r.text and "Paid" in r.text
+    r = client.post(f"/calls/{rid}/invoice", data={"csrf": token, "invoice_number": "RF-56"})
+    assert "Invoice RF-56 saved" in r.text
+
+
+def test_payment_without_invoice_number_counts(db, store):
+    rid = add_call(db, "1", payout="80.00")
+    with db.session() as s:
+        ledger.add_payment(s, rid, date(2026, 11, 10), D("80.00"), "ach", "", "", "t")
+    m = money(db, store, rid)
+    assert m.invoice_status == "paid" and m.balance == D("0.00")

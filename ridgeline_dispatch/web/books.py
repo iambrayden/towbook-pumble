@@ -168,8 +168,8 @@ def register(app: FastAPI, h: SimpleNamespace) -> None:
                       "balance": sum((m.balance for _, m in rows if m.balance is not None and m.balance > ZERO), ZERO),
                       "pending": sum(1 for _, m in rows if m.finished and m.payout is None)}
         return page(request, "calls.html", user, rows=shown, total=len(rows), f=f, opts=opts, totals=totals,
-                    page_no=page_no, pages=pages, qs=query_without(f), qs_nopage=query_without(f),
-                    inv_labels=INVOICE_LABELS, pay_states=PAY_STATES)
+                    page_no=page_no, pages=pages, qs=query_without(f), inv_labels=INVOICE_LABELS, pay_states=PAY_STATES,
+                    today=today(), payout_methods=PAYOUT_METHODS)
 
     async def offers_list(request: Request, user, f: dict, page_no: int):
         lo, hi = Range(f["from"], f["to"]).bounds(h.tzname())
@@ -291,6 +291,11 @@ def register(app: FastAPI, h: SimpleNamespace) -> None:
                 raise LedgerError("Enter the amount received")
             received = parse_day(form.get("received_on")) or today()
             with db.session() as s:
+                number = clean(form.get("invoice_number") or "", 64)
+                if number:
+                    led = get_ledger(s, rid)
+                    led.invoice_number = number
+                    led.updated_by = user.username
                 p = add_payment_checked(s, rid, received, amount, form, user.username)
                 rec = s.get(Record, rid)
                 label = rec.call_number or rec.source_id
@@ -306,6 +311,72 @@ def register(app: FastAPI, h: SimpleNamespace) -> None:
             raise LedgerError("Call not found")
         return ledger.add_payment(s, rid, received, amount, form.get("method") or "", clean(form.get("reference") or "", 128),
                                   (form.get("note") or "").strip()[:2000], username)
+
+    @app.post("/calls/{rid}/invoice")
+    async def call_invoice(request: Request, rid: int, user=Depends(require("admin"))):
+        form = await read_form(request, user)
+        dest = safe_next(form.get("next"), f"/calls/{rid}")
+        number = clean(form.get("invoice_number") or "", 64)
+        with db.session() as s:
+            rec = s.get(Record, rid)
+            if rec is None or rec.kind != "call":
+                raise HTTPException(404, "Not found")
+            led = get_ledger(s, rid)
+            old = led.invoice_number
+            led.invoice_number = number or None
+            if number and not led.invoice_date:
+                led.invoice_date = today()
+            led.updated_by = user.username
+            label = rec.call_number or rec.source_id
+        if old != (number or None):
+            store.audit(user.username, "invoice_saved", f"call {label}: {old or 'none'} -> {number or 'none'}")
+        return back(dest, msg=f"Invoice {number} saved for call {label}" if number else f"Invoice number removed from call {label}")
+
+    @app.post("/calls/{rid}/driver-paid")
+    async def call_driver_paid(request: Request, rid: int, user=Depends(require("admin"))):
+        form = await read_form(request, user)
+        dest = safe_next(form.get("next"), f"/calls/{rid}")
+        return mark_paid(user, [rid], form, dest)
+
+    @app.post("/calls/driver-paid")
+    async def calls_driver_paid(request: Request, user=Depends(require("admin"))):
+        form = await read_form(request, user)
+        dest = safe_next(form.get("next"), "/calls")
+        try:
+            ids = [int(v) for v in form.getlist("rid")]
+        except ValueError:
+            return back(dest, err="A selected call is not valid")
+        if not ids:
+            return back(dest, err="Tick the calls you paid first")
+        return mark_paid(user, ids, form, dest)
+
+    def mark_paid(user, ids, form, dest):
+        method = form.get("method") or "ach"
+        paid_on = parse_day(form.get("paid_on")) or today()
+        try:
+            with db.session() as s:
+                payouts = ledger.pay_calls(s, ids, paid_on, method, store, user.username)
+                done = [(p.id, p.driver, p.total) for p in payouts]
+        except LedgerError as exc:
+            return back(dest, err=str(exc))
+        if not done:
+            return back(dest, err="Nothing is owed on the selected calls")
+        for pid, driver, total in done:
+            store.audit(user.username, "payout_created", f"#{pid} {driver}: {total}")
+        text = "; ".join(f"{d} ${Decimal(t):,.2f}" for _, d, t in done)
+        return back(dest, msg=f"Marked paid to driver: {text}")
+
+    @app.post("/calls/{rid}/driver-unpaid")
+    async def call_driver_unpaid(request: Request, rid: int, user=Depends(require("admin"))):
+        form = await read_form(request, user)
+        dest = safe_next(form.get("next"), f"/calls/{rid}")
+        try:
+            with db.session() as s:
+                ledger.unpay_call(s, rid, user.username)
+        except LedgerError as exc:
+            return back(dest, err=str(exc))
+        store.audit(user.username, "payout_voided", f"record {rid} marked unpaid")
+        return back(dest, msg="Driver payment undone")
 
     @app.post("/payments/{pid}/delete")
     async def payment_delete(request: Request, pid: int, user=Depends(require("admin"))):
