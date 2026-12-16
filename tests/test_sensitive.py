@@ -156,3 +156,23 @@ def test_empty_offer_list_is_not_captured():
     adapter = TowbookSessionAdapter("a=b", mapping, transport=httpx.MockTransport(lambda r: httpx.Response(200, json=[])))
     asyncio.run(adapter.fetch_snapshot())
     assert adapter.offer_capture is None
+
+
+def test_template_reads_a_real_towbook_offer():
+    import json
+    from pathlib import Path
+    from ridgeline_dispatch.adapters.base import Kind
+    from ridgeline_dispatch.adapters.mapping import FieldMapping, to_record
+
+    data = json.loads((Path(__file__).resolve().parents[1] / "ridgeline_dispatch/adapters/mapping_template.json").read_text())
+    data["validated"] = True
+    mapping = FieldMapping.from_dict(data)
+    item = {"callRequestId": 346528989, "accountName": "Urgent.ly", "offerAmount": 0.0, "startingLocation": "123 Test St, Anytown",
+            "reason": "TEST digital dispatch", "serviceNeeded": "Tow", "vehicle": "2021 Toyota Camry (TEST DISPATCH)",
+            "purchaseOrderNumber": "TEST-20261216174100007", "towDestination": "456 Dropoff Ave, Anytown", "maxEta": 180,
+            "expirationDate": "2026-12-16T17:11:00.007", "requestDate": "2026-12-16T16:41:00.007",
+            "expirationDateUtc": "2026-12-16T23:11:00.007Z", "requestDateUtc": "2026-12-16T22:41:00.007Z", "status": 0}
+    rec = to_record(Kind.OFFER, item, mapping, "test")
+    assert rec.source_id == "346528989" and rec.status == "pending" and rec.account == "Urgent.ly"
+    assert rec.service == "Tow" and rec.payout is None
+    assert rec.received_at.isoformat().startswith("2026-12-16T22:41")

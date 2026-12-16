@@ -9,19 +9,43 @@
     ],
     "fields": {
       "source_id": [
-        "id"
+        "callRequestId"
       ],
-      "status": [],
-      "account": [],
-      "service": [],
-      "pickup": [],
-      "destination": [],
-      "vehicle": [],
+      "call_number": [
+        "purchaseOrderNumber"
+      ],
+      "status": [
+        "status"
+      ],
+      "account": [
+        "accountName"
+      ],
+      "service": [
+        "serviceNeeded",
+        "reason"
+      ],
+      "pickup": [
+        "startingLocation"
+      ],
+      "destination": [
+        "towDestination"
+      ],
+      "vehicle": [
+        "vehicle"
+      ],
       "eta_minutes": [],
-      "payout": [],
+      "payout": [
+        "offerAmount"
+      ],
       "linked_id": [],
-      "received_at": [],
-      "expires_at": []
+      "received_at": [
+        "requestDateUtc",
+        "requestDate"
+      ],
+      "expires_at": [
+        "expirationDateUtc",
+        "expirationDate"
+      ]
     }
   },
   "call": {
@@ -58,7 +82,9 @@
       ]
     }
   },
-  "offer_status": {},
+  "offer_status": {
+    "0": "pending"
+  },
   "call_status": {},
   "payout_zero_is_missing": true
 }
