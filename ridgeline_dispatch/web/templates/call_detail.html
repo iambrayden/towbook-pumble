@@ -165,9 +165,12 @@
     <div class="row">
       <div><label>Payout</label><input class="money" type="text" name="payout_override" inputmode="decimal" value="{{ led.payout_override if led and led.payout_override else '' }}" placeholder="{{ r.payout or '' }}"></div>
       <input type="hidden" name="driver_pay_override" value="{{ led.driver_pay_override if led and led.driver_pay_override else '' }}">
-      <div><label>Driver</label><input type="text" name="driver_override" value="{{ led.driver_override if led and led.driver_override else '' }}" placeholder="{{ r.driver or '' }}"></div>
+      <div><label>Driver</label><select name="driver_override">
+        <option value="">Use Towbook ({{ r.driver or 'none' }})</option>
+        {% for d in drivers %}<option {{ 'selected' if led and led.driver_override == d }}>{{ d }}</option>{% endfor %}
+      </select></div>
     </div>
-    <p class="small faint" style="margin:4px 0 0">Leave payout, driver pay and driver blank to use what Towbook reports.</p>
+    <p class="small faint" style="margin:4px 0 0">Leave payout blank and driver on Use Towbook to keep what Towbook reports.</p>
     <label>Notes</label><textarea name="admin_notes" style="font-family:var(--body);font-size:14px;min-height:70px">{{ led.admin_notes if led and led.admin_notes else '' }}</textarea>
     <p style="margin-bottom:0"><button type="submit">Save</button>{% if led and led.updated_by %} <span class="small faint">Last saved by {{ led.updated_by }}, {{ led.updated_at|lt('%m/%d %I:%M %p') }}</span>{% endif %}</p>
   </form>

@@ -228,6 +228,7 @@ def register(app: FastAPI, h: SimpleNamespace) -> None:
                     if led and led.invoice_number:
                         same_invoice = list(s.scalars(select(Record).join(CallLedger, CallLedger.record_id == Record.id)
                                                       .where(and_(CallLedger.invoice_number == led.invoice_number, Record.id != rid)).limit(50)))
+            drivers = choices(s)["drivers"] if fin and row.kind == "call" else []
             s.expunge_all()
         if not fin:
             msgs = [x for x in msgs if x.audience != "admin"]
@@ -240,7 +241,7 @@ def register(app: FastAPI, h: SimpleNamespace) -> None:
         return page(request, "call_detail.html", user, r=row, m=m, led=led, payments=payments, items=items,
                     same_invoice=same_invoice, events=events, msgs=msgs, raw=raw, closed_reasons=CLOSED_REASONS,
                     payment_methods=PAYMENT_METHODS, today=today(), pay_states=PAY_STATES,
-                    status_choices=ledger.STATUS_CHOICES)
+                    status_choices=ledger.STATUS_CHOICES, drivers=drivers)
 
     @app.post("/calls/{rid}/books")
     async def call_books(request: Request, rid: int, user=Depends(require("admin"))):
@@ -260,6 +261,9 @@ def register(app: FastAPI, h: SimpleNamespace) -> None:
         if reason not in CLOSED_REASONS:
             return back(dest, err="Unknown close reason")
         with db.session() as s:
+            driver_choice = clean(form.get("driver_override") or "", 255)
+            if driver_choice and driver_choice not in choices(s)["drivers"]:
+                return back(dest, err="Pick a driver from the list")
             rec = s.get(Record, rid)
             if rec is None or rec.kind != "call":
                 raise HTTPException(404, "Not found")

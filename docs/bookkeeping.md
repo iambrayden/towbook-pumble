@@ -36,7 +36,7 @@ Close without payment (written off, no charge, paid outside Ridgeline), invoice 
 
 A call cannot be paid twice. If Towbook later raises the payout, the difference shows as owed again. A payout covering several calls is undone from its payout page.
 
-Drivers are matched by the name Towbook reports. If a call has the wrong driver, set it under More options on the call page.
+Drivers are matched by the name Towbook reports. If a call has the wrong driver, pick the right one from the Driver list under More options on the call page. The list holds every driver Towbook has reported.
 
 ## Reports
 

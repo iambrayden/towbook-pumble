@@ -389,3 +389,15 @@ def test_startup_fills_dates_from_stored_data(store, db):
     assert backfill_call_dates(store) == 1
     with db.session() as s:
         assert s.query(Record).one().received_at.strftime("%Y-%m-%d %H:%M") == "2026-10-18 01:29"
+
+
+def test_driver_picked_from_known_drivers(app_env):
+    client, app, mock, db = app_env
+    _, rid = seed_web(app)
+    add_call(db, "w9", driver="Alex")
+    token = login(client, "boss")
+    page = client.get(f"/calls/{rid}").text
+    assert "<option >Alex</option>" in page or "<option>Alex</option>" in page
+    assert "Pick a driver" in client.post(f"/calls/{rid}/books", data={"csrf": token, "driver_override": "Alexx"}).text
+    r = client.post(f"/calls/{rid}/books", data={"csrf": token, "driver_override": "Alex"})
+    assert "Saved" in r.text and "Mark paid to Alex" in r.text
