@@ -27,7 +27,7 @@ from ..security import csrf_ok, sees_financials
 PER_PAGE = 100
 PAY_STATES = {
     "owed": "Owed", "short": "Partly paid", "paid": "Paid", "pending": "Pay pending", "open": "Call open",
-    "before_tracking": "Before tracking", "overpaid": "Overpaid",
+    "before_tracking": "Before tracking", "overpaid": "Overpaid", "no_pay": "No driver pay",
 }
 
 
@@ -353,6 +353,29 @@ def register(app: FastAPI, h: SimpleNamespace) -> None:
         if old != (status or None):
             store.audit(user.username, "call_status_set", f"call {label}: {old or 'towbook'} -> {status or 'towbook'}")
         return back(dest, msg=f"Call {label} set to {status_label(status, None)}" if status else f"Call {label} follows Towbook's status again")
+
+    @app.post("/calls/{rid}/driver-pay")
+    async def call_driver_pay(request: Request, rid: int, user=Depends(require("admin"))):
+        form = await read_form(request, user)
+        dest = f"/calls/{rid}"
+        try:
+            amount = parse_amount(form.get("driver_pay", ""))
+        except LedgerError as exc:
+            return back(dest, err=str(exc))
+        with db.session() as s:
+            rec = s.get(Record, rid)
+            if rec is None or rec.kind != "call":
+                raise HTTPException(404, "Not found")
+            led = get_ledger(s, rid)
+            old = led.driver_pay_override
+            led.driver_pay_override = money_str(amount)
+            led.updated_by = user.username
+            label = rec.call_number or rec.source_id
+        if old != money_str(amount):
+            store.audit(user.username, "driver_pay_set", f"call {label}: {old or 'auto'} -> {money_str(amount) or 'auto'}")
+        if amount is None:
+            return back(dest, msg=f"Driver pay on call {label} is automatic again")
+        return back(dest, msg=f"Driver pay on call {label} set to ${amount:,.2f}")
 
     @app.post("/calls/{rid}/driver-paid")
     async def call_driver_paid(request: Request, rid: int, user=Depends(require("admin"))):

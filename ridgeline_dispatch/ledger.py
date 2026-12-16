@@ -73,6 +73,8 @@ class CallMoney:
             return "pending"
         if not self.tracked:
             return "before_tracking"
+        if self.driver_pay == ZERO and self.driver_paid == ZERO:
+            return "no_pay"
         if self.driver_owed is not None and self.driver_owed > ZERO:
             return "owed" if self.driver_paid == ZERO else "short"
         if self.driver_owed is not None and self.driver_owed < ZERO:
@@ -97,6 +99,8 @@ def compute(rec: Record, led: CallLedger | None, payments: Decimal, paid: Decima
     dp_override = dec(led.driver_pay_override) if led else None
     if dp_override is not None:
         driver_pay, dp_source = dp_override, "override"
+    elif call_status == "cancelled":
+        driver_pay, dp_source = ZERO, "cancelled"
     elif split is not None:
         driver_pay, dp_source = split.driver_pay, "rate"
     else:

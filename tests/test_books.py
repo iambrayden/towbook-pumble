@@ -324,3 +324,32 @@ def test_admin_status_override(app_env):
         assert s.get(Record, rid).status == "towing"
     login(client, "driver")
     assert client.post(f"/calls/{rid}/status", data={"csrf": token, "status": "completed"}).status_code == 403
+
+
+def test_cancelled_call_pays_driver_nothing_unless_set(db, store):
+    rid = add_call(db, "1", payout="75.00", status="cancelled")
+    m = money(db, store, rid)
+    assert m.driver_pay == D("0.00") and m.driver_pay_source == "cancelled" and m.company_share == D("75.00")
+    assert m.driver_owed == D("0.00") and m.driver_pay_state == "no_pay"
+    unpriced = money(db, store, add_call(db, "2", payout=None, status="cancelled"))
+    assert unpriced.driver_pay == D("0.00") and unpriced.payout is None and unpriced.company_share is None
+    with db.session() as s:
+        ledger.get_ledger(s, rid).driver_pay_override = "25.00"
+    m = money(db, store, rid)
+    assert m.driver_pay == D("25.00") and m.driver_owed == D("25.00") and m.company_share == D("50.00")
+
+
+def test_set_driver_pay_on_call_page(app_env):
+    client, app, mock, db = app_env
+    _, rid = seed_web(app)
+    with db.session() as s:
+        s.get(Record, rid).status = "cancelled"
+    token = login(client, "boss")
+    page = client.get(f"/calls/{rid}").text
+    assert "Cancelled calls pay the driver $0.00" in page and "Mark paid to Sam" not in page
+    r = client.post(f"/calls/{rid}/driver-pay", data={"csrf": token, "driver_pay": "30"})
+    assert "set to $30.00" in r.text and "Mark paid to Sam" in r.text
+    r = client.post(f"/calls/{rid}/books", data={"csrf": token, "driver_pay_override": "30.00", "admin_notes": "kept"})
+    assert "Mark paid to Sam" in r.text
+    r = client.post(f"/calls/{rid}/driver-pay", data={"csrf": token, "driver_pay": ""})
+    assert "automatic again" in r.text and "Mark paid to Sam" not in r.text

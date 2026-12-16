@@ -18,7 +18,7 @@ Settings → Bookkeeping. Calls before this date still appear in reports, but th
 
 Admins can set a call's status on its page: Completed, GOA, Cancelled, or one of the in-progress states. This is kept only in Ridgeline Admin. Towbook is not changed, and new Towbook updates never undo it. Choose **Use Towbook** to go back to Towbook's status. The calls list marks a status set by an admin with `*`.
 
-Completed, GOA and Cancelled calls count as finished, so driver pay becomes owed. Completed and GOA calls show up in the billing queue.
+Completed, GOA and Cancelled calls count as finished, so driver pay becomes owed. A cancelled call pays the driver $0.00 unless an admin enters an amount under **Driver pay for this call**; any payout on it stays with the company. Completed and GOA calls show up in the billing queue.
 
 ## Customer payments (RelayFi)
 
@@ -30,6 +30,7 @@ Close without payment (written off, no charge, paid outside Ridgeline), invoice 
 
 ## Driver pay
 
+- To change what one call pays the driver, enter it under **Driver pay for this call** on the call page. Leave it blank and press Set to go back to the automatic amount.
 - On a call page, press **Mark paid to <driver>**. **Undo driver payment** reverses it.
 - On the **Calls** list, tick the calls you paid and press **Mark paid to driver**. One payout is recorded per driver.
 - On a driver's page, owed calls are ticked already; press **Mark selected paid**. Reference numbers and bonus or deduction lines are optional, under the details link.

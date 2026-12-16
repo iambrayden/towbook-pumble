@@ -166,7 +166,10 @@ def render(event_type: str, rec: dict | None, data: dict, audience: str, tz: str
     if event_type == "call_created" and rec.get("linked_id"):
         add("From offer", rec.get("linked_id"))
 
-    lines.append(f"Driver pay: {fmt_money(rec.get('driver_pay'))}")
+    if kind == "call" and rec.get("status") == "cancelled":
+        lines.append("Driver pay: $0.00 (cancelled)")
+    else:
+        lines.append(f"Driver pay: {fmt_money(rec.get('driver_pay'))}")
     if event_type == "payout_changed" and audience == "driver" and data.get("previous_driver_pay") != rec.get("driver_pay"):
         lines.append(f"Previous driver pay: {fmt_money(data.get('previous_driver_pay'))}")
 
