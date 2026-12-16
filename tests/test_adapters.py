@@ -162,3 +162,30 @@ def test_redaction_of_known_secrets_and_patterns(caplog):
 def test_adapter_registers_cookie_for_redaction():
     TowbookSessionAdapter(cookie=COOKIE, mapping=FieldMapping.from_dict(MAPPING))
     assert "abc123secretvalue" not in redact("error near abc123secretvalue")
+
+
+async def test_probe_lists_status_numbers_with_examples_and_candidates():
+    mapping = {**MAPPING, "call": {"list_keys": [], "fields": {"source_id": ["id"], "call_number": ["callNumber"], "status": ["status.id"]}}}
+    calls = [{"id": i, "callNumber": 500 + i, "status": {"id": 3 if i < 4 else 7}} for i in range(6)]
+    rec = Recorder({
+        "/api/callRequests/": httpx.Response(200, json={"items": []}),
+        "/api/calls/": httpx.Response(200, json=calls),
+        "/api/calls/completed": httpx.Response(200, json=calls[:2]),
+        "/api/calls/cancelled": httpx.Response(200, json=[]),
+        "/api/calls/Current": httpx.Response(404),
+        "/api/companydispatchstatuses": httpx.Response(200, json=[]),
+    })
+    report = await adapter(rec, mapping=mapping).probe()
+    board = report[1]
+    assert board["status_samples"][0] == {"status": "3", "count": 4, "examples": ["500", "501", "502"]}
+    assert {r["endpoint"] for r in report if r["kind"].startswith("candidate")} == {
+        "/api/calls/completed", "/api/calls/cancelled", "/api/calls/Current", "/api/companydispatchstatuses"}
+    assert next(r for r in report if r["endpoint"] == "/api/calls/Current")["ok"] is False
+    assert {r.method for r in rec.requests} == {"GET"}
+
+
+def test_zero_payout_is_treated_as_missing_by_default():
+    m = FieldMapping.from_dict(MAPPING)
+    assert to_record(Kind.OFFER, {"id": 1, "amount": 0.0}, m, "t").payout is None
+    m2 = FieldMapping.from_dict({**MAPPING, "payout_zero_is_missing": False})
+    assert str(to_record(Kind.OFFER, {"id": 1, "amount": 0}, m2, "t").payout) == "0.00"

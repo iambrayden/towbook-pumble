@@ -2,9 +2,15 @@
   "_comment": "UNVERIFIED TEMPLATE. Towbook publishes no schema for these endpoints. Run Integration > Probe in the dashboard against your own account, compare the reported keys with the paths below, edit this file, then set validated to true. Paths are dotted; the first path present wins. Fields with no match stay empty and display as Pending or Unknown.",
   "validated": false,
   "offer": {
-    "list_keys": ["items", "results", "data"],
+    "list_keys": [
+      "items",
+      "results",
+      "data"
+    ],
     "fields": {
-      "source_id": ["id"],
+      "source_id": [
+        "id"
+      ],
       "status": [],
       "account": [],
       "service": [],
@@ -19,21 +25,40 @@
     }
   },
   "call": {
-    "list_keys": ["calls", "items", "results"],
+    "list_keys": [
+      "calls",
+      "items",
+      "results"
+    ],
     "fields": {
-      "source_id": ["id"],
-      "call_number": ["callNumber"],
-      "status": ["status.name", "status"],
-      "account": ["account.name", "billToAccountName"],
-      "pickup": ["towSource"],
-      "destination": ["towDestination"],
-      "received_at": ["createDate"],
+      "source_id": [
+        "id"
+      ],
+      "call_number": [
+        "callNumber"
+      ],
+      "status": [
+        "status.id"
+      ],
+      "account": [
+        "account.company"
+      ],
+      "pickup": [
+        "towSource"
+      ],
+      "received_at": [
+        "createDate"
+      ],
       "driver": [],
       "payout": [],
       "linked_id": [],
-      "is_manual": []
+      "is_manual": [],
+      "service": [
+        "reason.name"
+      ]
     }
   },
   "offer_status": {},
-  "call_status": {}
+  "call_status": {},
+  "payout_zero_is_missing": true
 }

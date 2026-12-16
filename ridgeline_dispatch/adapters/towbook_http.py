@@ -14,13 +14,14 @@ import httpx
 
 from ..logging_utils import register_secret
 from .base import Adapter, AuthExpired, Kind, MappingError, Snapshot, SourceUnavailable
-from .mapping import FieldMapping, as_list, describe_shape, distinct_values, to_record
+from .mapping import FieldMapping, as_list, describe_shape, distinct_values, status_samples, to_record
 from .readonly import TOWBOOK_ORIGIN, check_path, check_request
 
 log = logging.getLogger(__name__)
 
 DEFAULT_OFFER_PATHS = ["/api/callRequests/"]
 DEFAULT_CALL_PATHS = ["/api/calls/?view=board"]
+CANDIDATE_PATHS = ["/api/calls/completed", "/api/calls/cancelled", "/api/calls/Current", "/api/companydispatchstatuses"]
 
 
 def looks_like_login(text: str) -> bool:
@@ -143,10 +144,31 @@ class TowbookSessionAdapter(Adapter):
                     items = as_list(data, km.list_keys) or []
                     entry["items"] = len(items)
                     entry["status_values"] = distinct_values(items, km.fields.get("status", []))
+                    entry["status_samples"] = status_samples(
+                        items, km.fields.get("status", []), km.fields.get("call_number", []) + km.fields.get("source_id", []))
                 except Exception as exc:
                     entry["ok"] = False
                     entry["error"] = str(exc)
                 results.append(entry)
+        configured = {p.split("?")[0] for p in self.offer_paths + self.call_paths}
+        for path in CANDIDATE_PATHS:
+            if path in configured:
+                continue
+            entry = {"endpoint": path, "kind": "candidate (not polled)"}
+            try:
+                data = await self._get(path)
+                items = as_list(data, self.mapping.call.list_keys)
+                entry["ok"] = True
+                entry["items"] = len(items) if items is not None else None
+                entry["shape"] = describe_shape(data, max_depth=4)
+                if items and path.startswith("/api/calls/"):
+                    entry["status_samples"] = status_samples(
+                        items, self.mapping.call.fields.get("status", []),
+                        self.mapping.call.fields.get("call_number", []) + self.mapping.call.fields.get("source_id", []))
+            except Exception as exc:
+                entry["ok"] = False
+                entry["error"] = str(exc)
+            results.append(entry)
         return results
 
     async def close(self) -> None:

@@ -38,6 +38,7 @@ class FieldMapping:
     call: KindMapping = field(default_factory=KindMapping)
     offer_status: dict[str, str] = field(default_factory=dict)
     call_status: dict[str, str] = field(default_factory=dict)
+    payout_zero_is_missing: bool = True
 
     @classmethod
     def from_dict(cls, data: dict[str, Any]) -> "FieldMapping":
@@ -62,6 +63,7 @@ class FieldMapping:
             call=km(data.get("call")),
             offer_status=offer_status,
             call_status=call_status,
+            payout_zero_is_missing=bool(data.get("payout_zero_is_missing", True)),
         )
 
     @classmethod
@@ -161,6 +163,9 @@ def to_record(kind: Kind, item: dict, mapping: FieldMapping, source: str) -> Sou
     if not sid:
         return None
     raw_status = _text(first(item, f.get("status", [])), 128)
+    payout = parse_money(first(item, f.get("payout", [])))
+    if payout is not None and payout == 0 and mapping.payout_zero_is_missing:
+        payout = None
     rec = SourceRecord(
         kind=kind,
         source_id=sid,
@@ -175,7 +180,7 @@ def to_record(kind: Kind, item: dict, mapping: FieldMapping, source: str) -> Sou
         vehicle=_text(first(item, f.get("vehicle", []))),
         driver=_text(first(item, f.get("driver", []))),
         eta_minutes=_int(first(item, f.get("eta_minutes", []))),
-        payout=parse_money(first(item, f.get("payout", []))),
+        payout=payout,
         linked_id=_text(first(item, f.get("linked_id", [])), 64),
         is_manual=_bool(first(item, f.get("is_manual", []))),
         received_at=_dt(first(item, f.get("received_at", []))),
@@ -185,7 +190,7 @@ def to_record(kind: Kind, item: dict, mapping: FieldMapping, source: str) -> Sou
     return rec
 
 
-def describe_shape(data: Any, depth: int = 0, max_depth: int = 3) -> Any:
+def describe_shape(data: Any, depth: int = 0, max_depth: int = 6) -> Any:
     """Key names and value types only. No values, so the output is safe to show in the dashboard."""
     if depth >= max_depth:
         return type(data).__name__
@@ -207,3 +212,16 @@ def distinct_values(items: list[dict], paths: list[str], limit: int = 50) -> lis
         if len(seen) >= limit:
             break
     return seen
+
+
+def status_samples(items: list[dict], status_paths: list[str], id_paths: list[str], per_status: int = 3) -> list[dict]:
+    """Each distinct raw status with its count and a few example call or request numbers, for matching against the Towbook screen."""
+    out: dict[str, dict] = {}
+    for item in items:
+        status = _text(first(item, status_paths), 128) or "(none)"
+        entry = out.setdefault(status, {"status": status, "count": 0, "examples": []})
+        entry["count"] += 1
+        ident = _text(first(item, id_paths), 64)
+        if ident and len(entry["examples"]) < per_status:
+            entry["examples"].append(ident)
+    return sorted(out.values(), key=lambda e: -e["count"])
