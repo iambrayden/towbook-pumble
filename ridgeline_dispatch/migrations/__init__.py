@@ -33,10 +33,29 @@ def m0003_bookkeeping(conn: Connection) -> None:
     Base.metadata.create_all(conn, tables=[Base.metadata.tables[n] for n in names])
 
 
+def m0004_scrub_card_data(conn: Connection) -> None:
+    import json
+
+    from ..sensitive import scrub
+    rows = conn.execute(text("SELECT id, raw_json FROM records WHERE raw_json IS NOT NULL")).fetchall()
+    changed = 0
+    for rid, raw in rows:
+        try:
+            clean = json.dumps(scrub(json.loads(raw)), default=str)
+        except ValueError:
+            clean = None
+        if clean != raw:
+            conn.execute(text("UPDATE records SET raw_json = :r WHERE id = :i"), {"r": clean, "i": rid})
+            changed += 1
+    if changed:
+        log.info("Removed card data from %d stored Towbook records", changed)
+
+
 MIGRATIONS = [
     (1, "initial schema", m0001_initial),
     (2, "history import flag", m0002_imported_flag),
     (3, "call bookkeeping, payments and driver payouts", m0003_bookkeeping),
+    (4, "remove card data from stored Towbook data", m0004_scrub_card_data),
 ]
 
 

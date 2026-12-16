@@ -14,6 +14,7 @@ from sqlalchemy.orm import Session
 
 from .adapters.base import CALL_TERMINAL, OFFER_TERMINAL, CallStatus, Kind, OfferStatus, Snapshot, SourceRecord
 from .commission import parse_percent, split_payout
+from .sensitive import scrub
 from .models import Event, OutboxMessage, Record
 from .notify.format import render, status_label, targets_for
 from .store import Store
@@ -196,7 +197,7 @@ class SyncEngine:
                   "vehicle", "driver", "eta_minutes", "linked_id", "is_manual", "received_at", "expires_at"):
             setattr(row, k, getattr(rec, k))
         row.source = rec.source
-        row.raw_json = json.dumps(rec.raw, default=str)[:200000] if rec.raw is not None else None
+        row.raw_json = json.dumps(scrub(rec.raw), default=str)[:200000] if rec.raw is not None else None
 
     def _insert(self, s: Session, rec: SourceRecord, rate: Decimal, now: datetime) -> Record:
         row = Record(kind=rec.kind.value, source_id=rec.source_id, first_seen_at=now, last_seen_at=now,
@@ -279,7 +280,8 @@ class SyncEngine:
 
 
 def import_history(engine: "SyncEngine", records: list[SourceRecord], now: datetime | None = None) -> tuple[int, int]:
-    """Store past calls without events or posts. Records Ridgeline already has are left untouched."""
+    """Store past calls without events or posts. Calls Ridgeline already has are left as they are, except
+    that a missing payout is filled in when Towbook now reports one."""
     now = now or datetime.now(timezone.utc)
     rate = parse_percent(engine.store.get("driver_commission_percent") or "65")
     inserted = skipped = 0
@@ -288,7 +290,17 @@ def import_history(engine: "SyncEngine", records: list[SourceRecord], now: datet
         existing: set[str] = set()
         for i in range(0, len(ids), 500):
             existing |= set(s.scalars(select(Record.source_id).where(and_(Record.kind == "call", Record.source_id.in_(ids[i:i + 500])))))
+        unpriced: dict[str, Record] = {}
+        for i in range(0, len(ids), 500):
+            for row in s.scalars(select(Record).where(and_(Record.kind == "call", Record.payout.is_(None),
+                                                           Record.source_id.in_(ids[i:i + 500])))):
+                unpriced[row.source_id] = row
         for rec in records:
+            if rec.kind == Kind.CALL and rec.source_id in unpriced and rec.payout is not None:
+                row = unpriced.pop(rec.source_id)
+                engine._apply_split(row, rec.payout, rate)
+                skipped += 1
+                continue
             if rec.kind != Kind.CALL or rec.source_id in existing:
                 skipped += 1
                 continue

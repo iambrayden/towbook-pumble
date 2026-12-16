@@ -31,7 +31,8 @@ def redact(text: str) -> str:
             text = text.replace(value, "[redacted]")
     for pattern, repl in _PATTERNS:
         text = pattern.sub(repl, text)
-    return text
+    from .sensitive import scrub_text
+    return scrub_text(text)
 
 
 class RedactingFilter(logging.Filter):

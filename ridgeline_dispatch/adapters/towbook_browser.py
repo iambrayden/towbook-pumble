@@ -20,6 +20,7 @@ from typing import Any
 from urllib.parse import urlsplit
 
 from ..logging_utils import register_secret
+from ..sensitive import scrub
 from .base import Adapter, AuthExpired, Kind, MappingError, Snapshot, SourceUnavailable
 from .mapping import FieldMapping, as_list, describe_shape, to_record
 from .readonly import ALLOWED_METHODS, TOWBOOK_ORIGIN, check_path
@@ -146,7 +147,7 @@ class TowbookBrowserAdapter(Adapter):
                     return
                 if "json" not in (response.headers.get("content-type") or ""):
                     return
-                captured.setdefault(path, []).append(json.loads(await response.text()))
+                captured.setdefault(path, []).append(scrub(json.loads(await response.text())))
             except Exception:
                 return
 

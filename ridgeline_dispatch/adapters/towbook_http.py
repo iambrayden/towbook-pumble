@@ -15,6 +15,7 @@ from urllib.parse import urlencode
 import httpx
 
 from ..logging_utils import register_secret
+from ..sensitive import scrub
 from .base import Adapter, AuthExpired, Kind, MappingError, Snapshot, SourceUnavailable
 from .mapping import (
     FieldMapping, as_list, attribute_summary, describe_shape, distinct_values, payout_text_check, status_samples, to_record,
@@ -98,7 +99,7 @@ class TowbookSessionAdapter(Adapter):
         if not text.strip():
             return None
         try:
-            return json.loads(text)
+            return scrub(json.loads(text))
         except ValueError:
             raise MappingError(f"Towbook {path} did not return JSON") from None
 

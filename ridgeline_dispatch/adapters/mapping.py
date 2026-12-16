@@ -227,6 +227,23 @@ def map_status(kind: Kind, raw: str | None, mapping: FieldMapping) -> str:
     return table.get(raw.strip().lower(), "unknown")
 
 
+def resolve_payout(item: dict, paths: list[str], mapping: FieldMapping):
+    """Tries each payout path in order and keeps the first real amount. Text such as a billing note
+    counts only when it holds exactly one $ amount; a number field is read as it is."""
+    for p in paths:
+        val = render_template(item, p[4:]) if p.startswith("fmt:") else dig(item, p)
+        if val is None or val == "" or isinstance(val, (dict, list, bool)):
+            continue
+        if isinstance(val, str) and mapping.payout_from_text:
+            amount = payout_from_text(val)
+        else:
+            amount = parse_money(val)
+        if amount is None or (amount == 0 and mapping.payout_zero_is_missing):
+            continue
+        return amount
+    return None
+
+
 def to_record(kind: Kind, item: dict, mapping: FieldMapping, source: str) -> SourceRecord | None:
     km = mapping.offer if kind == Kind.OFFER else mapping.call
     f = km.fields
@@ -234,10 +251,7 @@ def to_record(kind: Kind, item: dict, mapping: FieldMapping, source: str) -> Sou
     if not sid:
         return None
     raw_status = _text(first(item, f.get("status", [])), 128)
-    raw_payout = first(item, f.get("payout", []))
-    payout = payout_from_text(raw_payout) if mapping.payout_from_text else parse_money(raw_payout)
-    if payout is not None and payout == 0 and mapping.payout_zero_is_missing:
-        payout = None
+    payout = resolve_payout(item, f.get("payout", []), mapping)
     rec = SourceRecord(
         kind=kind,
         source_id=sid,
@@ -323,4 +337,7 @@ def payout_text_check(items: list[dict], paths: list[str]) -> dict:
             continue
         n = len(dollar_amounts(val))
         counts["no_amount" if n == 0 else "one_amount" if n == 1 else "several_amounts"] += 1
+    if len(paths) > 1:
+        fallback = FieldMapping(payout_from_text=True)
+        counts["amount_with_fallbacks"] = sum(1 for item in items if resolve_payout(item, paths, fallback) is not None)
     return counts

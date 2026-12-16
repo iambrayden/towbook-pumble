@@ -8,7 +8,7 @@ from ridgeline_dispatch.adapters.base import CallStatus
 from ridgeline_dispatch.adapters.mapping import FieldMapping
 from ridgeline_dispatch.adapters.towbook_http import TowbookSessionAdapter
 from ridgeline_dispatch.history import HistoryImporter, plan_windows
-from ridgeline_dispatch.migrations import MIGRATIONS, migrate
+from ridgeline_dispatch.migrations import MIGRATIONS, latest_version, migrate
 from ridgeline_dispatch.models import Record
 from ridgeline_dispatch.workers import run_retention
 
@@ -130,5 +130,5 @@ def test_migration_from_version_1(tmp_path):
         MIGRATIONS[0][2](conn)
         conn.execute(text("ALTER TABLE records DROP COLUMN imported"))
         conn.execute(SchemaVersion.__table__.insert().values(version=1))
-    assert migrate(eng) == 3
+    assert migrate(eng) == latest_version()
     assert "imported" in {c["name"] for c in inspect(eng).get_columns("records")}
