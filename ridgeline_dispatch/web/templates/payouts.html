@@ -4,7 +4,7 @@
 <div class="head"><h1>Payouts</h1><span class="sub">{{ driver or 'All drivers' }}</span>
   <div class="acts"><a class="btn ghost small" href="/payouts.csv">Download CSV</a><a class="btn ghost small" href="/drivers">Driver pay</a></div>
 </div>
-<section class="panel flush"><div class="tablewrap"><table>
+<section class="panel flush"><div class="tablewrap"><table class="cards">
 <thead><tr><th>#</th><th>Paid on</th><th>Driver</th><th>Method</th><th>Reference</th><th class="num">Lines</th><th class="num">Total</th><th></th></tr></thead>
 <tbody>
 {% for p in rows %}

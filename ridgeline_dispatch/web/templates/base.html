@@ -14,7 +14,12 @@
 {% if user %}
 {% set here = request.url.path %}
 <div class="shell">
-<aside class="side">
+<header class="topbar">
+  <a class="plate" href="/"><span><b>RIDGELINE</b><i>Admin</i></span></a>
+  <button class="ghost menu-btn" type="button" aria-controls="side" aria-expanded="false" data-menu>Menu</button>
+</header>
+<div class="scrim" data-menu-close></div>
+<aside class="side" id="side">
   <a class="plate" href="/"><span><b>RIDGELINE</b><i>Admin</i></span></a>
   <nav class="nav" aria-label="Main">
     <h6>Operations</h6>

@@ -24,7 +24,7 @@
 <input type="hidden" name="csrf" value="{{ user.csrf }}">
 <input type="hidden" name="next" value="/billing?tab=queue{{ aq }}">
 <section class="panel flush">
-<div class="tablewrap"><table>
+<div class="tablewrap"><table class="cards">
 <thead><tr><th>Date</th><th>Call</th><th>Account</th><th>Service</th><th>Driver</th><th class="num">Payout</th><th style="width:190px">RelayFi invoice #</th></tr></thead>
 <tbody>
 {% for r, m in queue %}
@@ -33,7 +33,7 @@
   <td class="id"><a href="/calls/{{ r.id }}">{{ r.call_number or r.source_id }}</a></td>
   <td class="clip">{{ r.account or '—' }}</td><td class="clip">{{ r.service or '—' }}</td><td class="clip">{{ m.driver or '—' }}</td>
   <td class="num">{% if m.payout is none %}<span class="pending">Pending</span>{% else %}{{ m.payout|money }}{% endif %}</td>
-  <td><input class="code" type="text" name="inv_{{ r.id }}" maxlength="64" aria-label="Invoice number for call {{ r.call_number or r.source_id }}"></td>
+  <td class="wide"><input class="code" type="text" name="inv_{{ r.id }}" maxlength="64" aria-label="Invoice number for call {{ r.call_number or r.source_id }}"></td>
 </tr>
 {% else %}<tr><td colspan="7" class="empty">Every completed call has an invoice number.</td></tr>{% endfor %}
 </tbody></table></div>
@@ -50,7 +50,7 @@
 
 {% if tab == 'open' %}
 <section class="panel flush">
-<div class="tablewrap"><table>
+<div class="tablewrap"><table class="cards">
 <thead><tr><th>Invoice</th><th>Date</th><th>Call</th><th>Account</th><th class="num">Invoiced</th><th class="num">Received</th><th class="num">Due</th><th class="num">Age</th><th>Record a payment</th></tr></thead>
 <tbody>
 {% for r, m in open_rows %}
@@ -64,8 +64,8 @@
   <td class="num">{{ m.payments|money if m.payments else '' }}</td>
   <td class="num owed">{{ m.balance|money }}</td>
   <td class="num">{{ ((today - idate).days ~ 'd') if idate else '' }}</td>
-  <td style="white-space:nowrap">
-    <form class="inline" method="post" action="/calls/{{ r.id }}/payments">
+  <td class="wide">
+    <form class="inline payform" method="post" action="/calls/{{ r.id }}/payments">
       <input type="hidden" name="csrf" value="{{ user.csrf }}"><input type="hidden" name="next" value="/billing?tab=open{{ aq }}">
       <input class="money" type="text" name="amount" value="{{ m.balance }}" style="width:96px" aria-label="Amount">
       <select name="method" style="width:84px" aria-label="Method">{% for x in payment_methods %}<option value="{{ x }}">{{ x|upper if x == 'ach' else x|capitalize }}</option>{% endfor %}</select>
@@ -81,7 +81,7 @@
 
 {% if tab == 'paid' %}
 <section class="panel flush">
-<div class="tablewrap"><table>
+<div class="tablewrap"><table class="cards">
 <thead><tr><th>Invoice</th><th>Date</th><th>Call</th><th>Account</th><th class="num">Invoiced</th><th class="num">Received</th></tr></thead>
 <tbody>
 {% for r, m in paid %}

@@ -14,7 +14,7 @@
     {% if p.voided %}<dt>Voided</dt><dd class="neg">{{ p.voided_by }}, {{ p.voided_at|lt('%m/%d/%Y %I:%M %p') }}</dd>{% endif %}
   </dl>
 </section>
-<section class="panel flush"><div class="tablewrap"><table>
+<section class="panel flush"><div class="tablewrap"><table class="cards">
 <thead><tr><th>Line</th><th>Date</th><th>Account</th><th>Service</th><th class="num">Amount</th></tr></thead>
 <tbody>
 {% for it, rec in items %}

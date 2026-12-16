@@ -5,7 +5,7 @@
 <div class="panel">
 <h2>Accounts</h2>
 <p class="muted small">Admins see payouts, company share and raw Towbook data and can change settings. Dispatchers see calls and notification status. Viewers see calls only. Only admins see financials.</p>
-<table><thead><tr><th>User</th><th>Role</th><th>Active</th><th>Last login</th><th>Update</th></tr></thead><tbody>
+<div class="tablewrap"><table><thead><tr><th>User</th><th>Role</th><th>Active</th><th>Last login</th><th>Update</th></tr></thead><tbody>
 {% for u in users %}
 <tr>
 <td>{{ u.username }}</td>
@@ -15,7 +15,7 @@
 <td><form id="u{{ u.id }}" method="post" action="/users/{{ u.id }}"><input type="hidden" name="csrf" value="{{ user.csrf }}"><input type="password" name="new_password" placeholder="New password (optional)" autocomplete="new-password"> <button class="ghost" type="submit">Save</button></form></td>
 </tr>
 {% endfor %}
-</tbody></table>
+</tbody></table></div>
 </div>
 <form class="panel" method="post" action="/users" autocomplete="off">
   <input type="hidden" name="csrf" value="{{ user.csrf }}">
@@ -28,8 +28,8 @@
 </div>
 <div class="panel">
 <h2>Audit log</h2>
-<table><thead><tr><th>When</th><th>User</th><th>Action</th><th>Detail</th></tr></thead><tbody>
+<div class="tablewrap"><table><thead><tr><th>When</th><th>User</th><th>Action</th><th>Detail</th></tr></thead><tbody>
 {% for a in audit %}<tr><td class="small">{{ a.created_at|lt }}</td><td>{{ a.username or '—' }}</td><td>{{ a.action }}</td><td class="small">{{ a.detail }}</td></tr>{% endfor %}
-</tbody></table>
+</tbody></table></div>
 </div>
 {% endblock %}

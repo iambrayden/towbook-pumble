@@ -11,7 +11,7 @@
 <section class="panel flush">
   <h2>{{ title }}</h2>
   <div class="tablewrap"><table>
-  <thead><tr><th>{{ title.split(' ')[-1]|capitalize }}</th><th>{{ metric_names[sort] }}</th><th class="num"></th><th class="num">Calls</th><th class="num">{{ 'Payout' if sort == 'company' else 'Company' }}</th></tr></thead>
+  <thead><tr><th>{{ title.split(' ')[-1]|capitalize }}</th><th class="barhead">{{ metric_names[sort] }}</th><th class="num valhead"></th><th class="num">Calls</th><th class="num">{{ 'Payout' if sort == 'company' else 'Company' }}</th></tr></thead>
   <tbody>
   {% for g in groups[:15] %}
   <tr>

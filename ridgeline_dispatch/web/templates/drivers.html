@@ -9,7 +9,7 @@
   <div><dt>Drivers with money owed</dt><dd>{{ drivers|selectattr('owed_calls')|list|length }}</dd></div>
 </dl>
 {% if not start %}<div class="note">Every call ever imported counts toward what is owed. If drivers were already paid for older calls, set a bookkeeping start date in <a href="/settings">Settings</a>.</div>{% endif %}
-<section class="panel flush"><div class="tablewrap"><table>
+<section class="panel flush"><div class="tablewrap"><table class="cards">
 <thead><tr><th>Driver</th><th class="num">Calls</th><th class="num">Owed calls</th><th class="num">Owed</th><th class="num">Pay pending</th><th class="num">Paid to date</th><th>Last payout</th><th></th></tr></thead>
 <tbody>
 {% for d in drivers %}

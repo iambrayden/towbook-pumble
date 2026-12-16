@@ -47,3 +47,27 @@ document.addEventListener("click", function (e) {
   });
   update();
 })();
+(function () {
+  var btn = document.querySelector("[data-menu]");
+  if (!btn) return;
+  function set(open) {
+    document.body.classList.toggle("nav-open", open);
+    btn.setAttribute("aria-expanded", open ? "true" : "false");
+    btn.textContent = open ? "Close" : "Menu";
+  }
+  btn.addEventListener("click", function () { set(!document.body.classList.contains("nav-open")); });
+  document.addEventListener("click", function (e) {
+    if (e.target.hasAttribute && e.target.hasAttribute("data-menu-close")) set(false);
+  });
+  document.addEventListener("keydown", function (e) { if (e.key === "Escape") set(false); });
+})();
+document.querySelectorAll("table.cards").forEach(function (table) {
+  var heads = Array.prototype.map.call(table.querySelectorAll("thead th"), function (th) { return th.textContent.trim(); });
+  table.querySelectorAll("tbody tr").forEach(function (tr) {
+    var i = 0;
+    Array.prototype.forEach.call(tr.children, function (td) {
+      if (!td.hasAttribute("colspan") && heads[i]) td.setAttribute("data-label", heads[i]);
+      i += parseInt(td.getAttribute("colspan") || "1", 10);
+    });
+  });
+});
