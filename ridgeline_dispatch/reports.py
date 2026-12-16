@@ -38,7 +38,7 @@ class Group:
             self.goa += 1
         elif m.status == "cancelled":
             self.cancelled += 1
-        if not m.finished:
+        if not m.finished or (m.status == "cancelled" and m.payout == ZERO):
             return
         if m.payout is None:
             self.pending += 1

@@ -329,14 +329,26 @@ def test_admin_status_override(app_env):
 def test_cancelled_call_pays_driver_nothing_unless_set(db, store):
     rid = add_call(db, "1", payout="75.00", status="cancelled")
     m = money(db, store, rid)
-    assert m.driver_pay == D("0.00") and m.driver_pay_source == "cancelled" and m.company_share == D("75.00")
+    assert m.payout == D("0.00") and m.payout_source == "cancelled"
+    assert m.driver_pay == D("0.00") and m.driver_pay_source == "cancelled" and m.company_share == D("0.00")
     assert m.driver_owed == D("0.00") and m.driver_pay_state == "no_pay"
     unpriced = money(db, store, add_call(db, "2", payout=None, status="cancelled"))
-    assert unpriced.driver_pay == D("0.00") and unpriced.payout is None and unpriced.company_share is None
+    assert unpriced.payout == D("0.00") and unpriced.driver_pay == D("0.00")
     with db.session() as s:
-        ledger.get_ledger(s, rid).driver_pay_override = "25.00"
+        led = ledger.get_ledger(s, rid)
+        led.payout_override = "75.00"
+        led.driver_pay_override = "25.00"
     m = money(db, store, rid)
-    assert m.driver_pay == D("25.00") and m.driver_owed == D("25.00") and m.company_share == D("50.00")
+    assert m.payout == D("75.00") and m.driver_pay == D("25.00") and m.driver_owed == D("25.00") and m.company_share == D("50.00")
+
+
+def test_cancelled_calls_left_out_of_report_money(db, store):
+    add_call(db, "1", payout="100.00")
+    add_call(db, "2", payout="75.00", status="cancelled")
+    with db.session() as s:
+        rows = [(r, ledger.load_money(s, [r], store)[r.id]) for r in s.scalars(ledger.calls_query())]
+    rep = reports.build(rows, "America/Chicago")
+    assert rep.total.gross == D("100.00") and rep.total.average == D("100.00") and rep.total.cancelled == 1 and rep.total.pending == 0
 
 
 def test_set_driver_pay_on_call_page(app_env):

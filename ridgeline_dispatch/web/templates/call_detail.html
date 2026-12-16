@@ -79,7 +79,7 @@
   <section class="panel">
     <h2>Money</h2>
     <dl class="ledger">
-      <dt>Payout{% if m.payout_source %}<span class="src">{{ 'admin override' if m.payout_source == 'override' else 'Towbook' }}</span>{% endif %}</dt>
+      <dt>Payout{% if m.payout_source %}<span class="src">{{ {'override': 'set by admin', 'cancelled': 'cancelled call'}.get(m.payout_source, 'Towbook') }}</span>{% endif %}</dt>
       <dd>{% if m.payout is none %}<span class="pending">Pending</span>{% else %}{{ m.payout|money }}{% endif %}</dd>
       <dt>Driver pay{% if m.driver_pay_source %}<span class="src">{{ {'override': 'set by admin', 'cancelled': 'cancelled call'}.get(m.driver_pay_source, (m.rate|pct) ~ ' of payout') }}</span>{% endif %}</dt>
       <dd>{% if m.driver_pay is none %}<span class="pending">Pending</span>{% else %}{{ m.driver_pay|money }}{% endif %}</dd>

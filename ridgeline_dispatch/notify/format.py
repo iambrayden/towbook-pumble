@@ -174,8 +174,12 @@ def render(event_type: str, rec: dict | None, data: dict, audience: str, tz: str
         lines.append(f"Previous driver pay: {fmt_money(data.get('previous_driver_pay'))}")
 
     if audience == "admin":
-        lines.append(f"Towbook payout: {fmt_money(rec.get('payout'))}")
-        lines.append(f"Company share: {fmt_money(rec.get('company_share'))}")
+        if kind == "call" and rec.get("status") == "cancelled":
+            lines.append("Towbook payout: $0.00 (cancelled)")
+            lines.append("Company share: $0.00")
+        else:
+            lines.append(f"Towbook payout: {fmt_money(rec.get('payout'))}")
+            lines.append(f"Company share: {fmt_money(rec.get('company_share'))}")
         lines.append(f"Driver rate: {fmt_percent(rec.get('commission_rate'))}")
         if event_type == "payout_changed":
             lines.append(f"Previous payout: {fmt_money(data.get('previous_payout'))}")

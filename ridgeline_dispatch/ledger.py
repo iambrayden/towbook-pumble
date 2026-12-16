@@ -92,8 +92,12 @@ def compute(rec: Record, led: CallLedger | None, payments: Decimal, paid: Decima
     call_status = (led.status_override if led and led.status_override else None) or rec.status
     override = dec(led.payout_override) if led else None
     towbook = dec(rec.payout)
-    payout = override if override is not None else towbook
-    payout_source = "override" if override is not None else ("towbook" if towbook is not None else None)
+    if override is not None:
+        payout, payout_source = override, "override"
+    elif call_status == "cancelled":
+        payout, payout_source = ZERO, "cancelled"
+    else:
+        payout, payout_source = towbook, ("towbook" if towbook is not None else None)
     rate = parse_percent(rec.commission_rate) if rec.commission_rate and override is None else current_rate
     split = split_payout(payout, rate) if payout is not None else None
     dp_override = dec(led.driver_pay_override) if led else None
