@@ -53,6 +53,7 @@ def build_adapter(store: Store, mock_singleton: dict) -> Adapter | None:
             offer_paths=store.get("towbook_offer_paths"),
             call_paths=store.get("towbook_call_paths"),
             company_id=store.get("towbook_company_id") or None,
+            history_date_format=store.get("history_date_format") or "%m/%d/%Y",
         )
     if kind == "towbook_browser":
         from .adapters.towbook_browser import BrowserConfig, TowbookBrowserAdapter
@@ -73,7 +74,7 @@ def build_adapter(store: Store, mock_singleton: dict) -> Adapter | None:
     raise MappingError(f"Unknown adapter {kind}")
 
 
-ADAPTER_KEYS = ["adapter", "towbook_mapping", "towbook_offer_paths", "towbook_call_paths", "towbook_company_id",
+ADAPTER_KEYS = ["adapter", "history_date_format", "towbook_mapping", "towbook_offer_paths", "towbook_call_paths", "towbook_company_id",
                 "browser_pages", "browser_login_url", "browser_username_selector", "browser_password_selector",
                 "browser_submit_selector", "browser_executable_path"]
 
@@ -314,7 +315,7 @@ def run_retention(store: Store, now: datetime | None = None) -> dict:
     with store.db.session() as s:
         o = s.execute(delete(OutboxMessage).where(and_(OutboxMessage.created_at < cutoff, OutboxMessage.status.in_(["sent", "dead"])))).rowcount
         e = s.execute(delete(Event).where(and_(Event.created_at < cutoff, ~Event.id.in_(select(OutboxMessage.event_id))))).rowcount
-        r = s.execute(delete(Record).where(and_(Record.last_seen_at < cutoff, Record.listed.is_(False)))).rowcount
+        r = s.execute(delete(Record).where(and_(Record.last_seen_at < cutoff, Record.listed.is_(False), Record.imported.is_(False)))).rowcount
         raw = s.execute(update(Record).where(and_(Record.last_seen_at < raw_cutoff, Record.raw_json.is_not(None))).values(raw_json=None)).rowcount
         a = s.execute(delete(AuditLog).where(AuditLog.created_at < now - timedelta(days=max(days, 365)))).rowcount
     return {"outbox": o, "events": e, "records": r, "raw_cleared": raw, "audit": a}

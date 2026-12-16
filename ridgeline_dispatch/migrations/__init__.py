@@ -21,8 +21,16 @@ def m0001_initial(conn: Connection) -> None:
     Base.metadata.create_all(conn, tables=tables)
 
 
+def m0002_imported_flag(conn: Connection) -> None:
+    columns = {c["name"] for c in inspect(conn).get_columns("records")}
+    if "imported" not in columns:
+        conn.execute(text("ALTER TABLE records ADD COLUMN imported BOOLEAN NOT NULL DEFAULT FALSE"))
+    conn.execute(text("CREATE INDEX IF NOT EXISTS ix_records_received ON records (received_at)"))
+
+
 MIGRATIONS = [
     (1, "initial schema", m0001_initial),
+    (2, "history import flag", m0002_imported_flag),
 ]
 
 

@@ -39,6 +39,10 @@ DEFAULTS: dict[str, Any] = {
     "browser_submit_selector": "",
     "browser_executable_path": "",
     "towbook_mapping": None,
+    "history_date_format": "%m/%d/%Y",
+    "history_window_days": 7,
+    "history_split_threshold": 100,
+    "history_pause_seconds": 2.0,
 }
 
 SECRET_KEYS = {"towbook_cookie", "towbook_username", "towbook_password"} | {f"webhook:{c}" for c in CHANNELS} | {"webhook:single"}

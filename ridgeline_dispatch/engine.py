@@ -276,3 +276,26 @@ class SyncEngine:
             row.revision += 1
             self._emit_row(s, "payout_changed", row,
                            {"previous_payout": old_payout, "previous_driver_pay": old_driver_pay}, settings, result)
+
+
+def import_history(engine: "SyncEngine", records: list[SourceRecord], now: datetime | None = None) -> tuple[int, int]:
+    """Store past calls without events or posts. Records Ridgeline already has are left untouched."""
+    now = now or datetime.now(timezone.utc)
+    rate = parse_percent(engine.store.get("driver_commission_percent") or "65")
+    inserted = skipped = 0
+    with engine.db.session() as s:
+        ids = list({r.source_id for r in records if r.kind == Kind.CALL})
+        existing: set[str] = set()
+        for i in range(0, len(ids), 500):
+            existing |= set(s.scalars(select(Record.source_id).where(and_(Record.kind == "call", Record.source_id.in_(ids[i:i + 500])))))
+        for rec in records:
+            if rec.kind != Kind.CALL or rec.source_id in existing:
+                skipped += 1
+                continue
+            row = engine._insert(s, rec, rate, now)
+            row.imported = True
+            row.baseline = True
+            row.listed = False
+            existing.add(rec.source_id)
+            inserted += 1
+    return inserted, skipped

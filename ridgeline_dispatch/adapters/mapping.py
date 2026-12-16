@@ -14,6 +14,7 @@ import json
 import re
 from dataclasses import dataclass, field
 from datetime import datetime, timezone
+from zoneinfo import ZoneInfo
 from pathlib import Path
 from typing import Any
 
@@ -41,6 +42,7 @@ class FieldMapping:
     call_status: dict[str, str] = field(default_factory=dict)
     payout_zero_is_missing: bool = True
     payout_from_text: bool = False
+    naive_time_zone: str = ""
 
     @classmethod
     def from_dict(cls, data: dict[str, Any]) -> "FieldMapping":
@@ -67,6 +69,7 @@ class FieldMapping:
             call_status=call_status,
             payout_zero_is_missing=bool(data.get("payout_zero_is_missing", True)),
             payout_from_text=bool(data.get("payout_from_text", False)),
+            naive_time_zone=_valid_zone(data.get("naive_time_zone") or ""),
         )
 
     @classmethod
@@ -172,7 +175,18 @@ def _bool(value: Any) -> bool | None:
     return None
 
 
-def _dt(value: Any) -> datetime | None:
+def _valid_zone(name: str) -> str:
+    if not name:
+        return ""
+    try:
+        ZoneInfo(name)
+    except Exception as exc:
+        raise ValueError(f"naive_time_zone '{name}' is not a known timezone") from exc
+    return name
+
+
+def _dt(value: Any, naive_zone: str = "") -> datetime | None:
+    """Timestamps without an offset are kept only when the operator has said which zone Towbook uses."""
     if not isinstance(value, str) or not value.strip():
         return None
     text = value.strip().replace("Z", "+00:00")
@@ -181,7 +195,9 @@ def _dt(value: Any) -> datetime | None:
     except ValueError:
         return None
     if dt.tzinfo is None:
-        return None
+        if not naive_zone:
+            return None
+        dt = dt.replace(tzinfo=ZoneInfo(naive_zone))
     return dt.astimezone(timezone.utc)
 
 
@@ -220,8 +236,8 @@ def to_record(kind: Kind, item: dict, mapping: FieldMapping, source: str) -> Sou
         payout=payout,
         linked_id=_text(first(item, f.get("linked_id", [])), 64),
         is_manual=_bool(first(item, f.get("is_manual", []))),
-        received_at=_dt(first(item, f.get("received_at", []))),
-        expires_at=_dt(first(item, f.get("expires_at", []))),
+        received_at=_dt(first(item, f.get("received_at", [])), mapping.naive_time_zone),
+        expires_at=_dt(first(item, f.get("expires_at", [])), mapping.naive_time_zone),
         raw=item,
     )
     return rec

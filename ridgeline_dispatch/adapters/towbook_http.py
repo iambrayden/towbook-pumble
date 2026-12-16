@@ -8,7 +8,9 @@ from __future__ import annotations
 
 import json
 import logging
+from datetime import date, timedelta
 from typing import Any
+from urllib.parse import urlencode
 
 import httpx
 
@@ -43,6 +45,7 @@ class TowbookSessionAdapter(Adapter):
         offer_paths: list[str] | None = None,
         call_paths: list[str] | None = None,
         company_id: str | None = None,
+        history_date_format: str = "%m/%d/%Y",
         timeout: float = 20.0,
         transport: httpx.AsyncBaseTransport | None = None,
     ):
@@ -59,6 +62,7 @@ class TowbookSessionAdapter(Adapter):
         for p in self.offer_paths + self.call_paths:
             check_path(p)
         self.company_id = company_id
+        self.history_date_format = history_date_format or "%m/%d/%Y"
         self._client = httpx.AsyncClient(
             base_url=TOWBOOK_ORIGIN,
             timeout=timeout,
@@ -128,6 +132,20 @@ class TowbookSessionAdapter(Adapter):
         calls, calls_complete = await self._collect(Kind.CALL, self.call_paths)
         return Snapshot(offers=offers, calls=calls, offers_complete=offers_complete, calls_complete=calls_complete)
 
+    def _search_path(self, start: date, end: date) -> str:
+        query = urlencode({"startDate": start.strftime(self.history_date_format), "endDate": end.strftime(self.history_date_format)})
+        return f"/api/calls/search?{query}"
+
+    async def search_calls(self, start: date, end: date) -> tuple[list, int]:
+        if not self.mapping.validated:
+            raise MappingError("Towbook field mapping has not been validated. Run Probe and confirm the mapping first.")
+        data = await self._get(self._search_path(start, end))
+        items = as_list(data, self.mapping.call.list_keys)
+        if items is None:
+            raise MappingError("Towbook call search did not return a list under the configured call list keys")
+        records = [r for r in (to_record(Kind.CALL, item, self.mapping, self.name) for item in items) if r is not None]
+        return records, len(items)
+
     async def check_connection(self) -> dict[str, Any]:
         data = await self._get("/api/companydispatchstatuses")
         count = len(data) if isinstance(data, list) else None
@@ -155,6 +173,22 @@ class TowbookSessionAdapter(Adapter):
                     entry["ok"] = False
                     entry["error"] = str(exc)
                 results.append(entry)
+        today = date.today()
+        entry = {"endpoint": "/api/calls/search", "kind": "history search (yesterday and today)",
+                 "date_format": self.history_date_format}
+        try:
+            data = await self._get(self._search_path(today - timedelta(days=1), today))
+            items = as_list(data, self.mapping.call.list_keys)
+            entry["ok"] = True
+            entry["items"] = len(items) if items is not None else None
+            entry["shape"] = describe_shape(data, max_depth=3)
+            if items:
+                entry["received_at_parsed"] = sum(
+                    1 for it in items if (rec := to_record(Kind.CALL, it, self.mapping, self.name)) and rec.received_at)
+        except Exception as exc:
+            entry["ok"] = False
+            entry["error"] = str(exc)
+        results.append(entry)
         configured = {p.split("?")[0] for p in self.offer_paths + self.call_paths}
         for path in CANDIDATE_PATHS:
             if path in configured:

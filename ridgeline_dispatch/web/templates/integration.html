@@ -74,6 +74,39 @@
     </div>
   </div>
   {% endif %}
+  <div class="panel">
+    <h2>Import call history</h2>
+    <p class="muted small">Copies past calls from Towbook's call search into the call history. Nothing is posted to Pumble, and calls Ridgeline already tracks are left as they are. Imported calls are kept when old history is cleaned up. Run Probe first and check the history search entry. Offers are not included; Towbook's search covers calls only.</p>
+    {% set h = history %}
+    <dl class="kv">
+      <dt>Status</dt><dd><span class="pill {{ 'ok' if h.status == 'finished' else ('warn' if h.status in ('running','paused','stopped','interrupted') else ('bad' if h.status == 'failed' else '')) }}">{{ h.status }}</span>{% if history_running %} <span class="muted small">working…</span>{% endif %}</dd>
+      {% if h.start %}<dt>Range</dt><dd>{{ h.start }} to {{ h.end }}</dd>
+      <dt>Progress</dt><dd>{{ h.done_windows }} windows done, {{ (h.pending or [])|length }} left · {{ h.inserted }} new calls, {{ h.skipped }} already known · {{ h.splits }} splits</dd>{% endif %}
+      {% if h.message %}<dt>Note</dt><dd>{{ h.message }}</dd>{% endif %}
+    </dl>
+    {% if h.recent %}<pre style="max-height:160px">{% for r in h.recent %}{{ r['from'] }} → {{ r['to'] }}: {{ r['items'] }} found, {{ r['new'] }} new{% if r.warning %}  ⚠ {{ r.warning }}{% endif %}
+{% endfor %}</pre>{% endif %}
+    {% if history_running %}
+      <form method="post" action="/integration/history/stop"><input type="hidden" name="csrf" value="{{ user.csrf }}"><button class="ghost" type="submit">Stop</button></form>
+    {% else %}
+      {% if h.pending and h.status in ('paused','stopped','interrupted','failed') %}
+      <form method="post" action="/integration/history/resume" style="margin-bottom:10px"><input type="hidden" name="csrf" value="{{ user.csrf }}"><button type="submit">Resume</button></form>
+      {% endif %}
+      <form method="post" action="/integration/history/start" data-confirm="Start importing call history from Towbook? Nothing will be posted to Pumble.">
+        <input type="hidden" name="csrf" value="{{ user.csrf }}">
+        <div class="row">
+          <div><label>From</label><input type="date" name="history_start" required></div>
+          <div><label>To</label><input type="date" name="history_end" required></div>
+        </div>
+        <div class="row">
+          <div><label>Towbook date format</label><input type="text" name="history_date_format" value="{{ cfg.history_date_format }}"></div>
+          <div><label>Days per request</label><input type="number" min="1" max="31" name="history_window_days" value="{{ cfg.history_window_days }}"></div>
+          <div><label>Split when results reach</label><input type="number" min="10" name="history_split_threshold" value="{{ cfg.history_split_threshold }}"></div>
+        </div>
+        <p><button type="submit">Start import</button></p>
+      </form>
+    {% endif %}
+  </div>
   {% if probe %}
   <div class="panel"><h2>Last probe (keys and types only)</h2><pre>{{ probe }}</pre></div>
   {% endif %}

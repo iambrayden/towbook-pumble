@@ -96,6 +96,7 @@ class Record(Base):
     last_changed_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=utcnow)
     listed: Mapped[bool] = mapped_column(Boolean, default=True)
     baseline: Mapped[bool] = mapped_column(Boolean, default=False)
+    imported: Mapped[bool] = mapped_column(Boolean, default=False, server_default="0")
     revision: Mapped[int] = mapped_column(Integer, default=0)
     fingerprint: Mapped[str] = mapped_column(String(64))
     raw_json: Mapped[str | None] = mapped_column(Text, nullable=True)

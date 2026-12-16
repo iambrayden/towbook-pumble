@@ -77,3 +77,16 @@ If an offer drops out of the request list without a terminal status, it is poste
 ## The mock adapter
 
 **Mock (synthetic data)** produces invented offers and calls. With "generate demo activity" on it moves them through statuses on its own; the scenario buttons on the Integration page drive each case by hand (new offer, no payout, accept, award, not awarded, decline, expire, payout change, manual call, auth expiry, network outage).
+
+## Importing call history
+
+**Integration → Import call history** copies past calls into the call history so they can be searched in the dashboard. It does not post anything to Pumble, and it does not change calls Ridgeline already tracks.
+
+- Source: `GET /api/calls/search?startDate=…&endDate=…` (from the unofficial reference; unverified). Run **Probe** first and check the `history search (yesterday and today)` entry returns items.
+- Dates are sent in the **Towbook date format** (default `%m/%d/%Y`, e.g. 01/31/2026). If the probe search returns an error or nothing on a day you know had calls, try `%Y-%m-%d`.
+- The range is fetched a window at a time (7 days by default) with a pause between requests. Windows overlap by a day and duplicates are skipped, so it doesn't matter whether Towbook treats the end date as inclusive.
+- If a window returns at least the split threshold (100 by default), it is split in half and fetched again, in case Towbook caps search results. A single day that still reaches the threshold is flagged in the progress list, because some calls on that day may be missing.
+- Progress is saved. Stop and Resume are available; after a restart the import shows `interrupted` and can be resumed. An expired Towbook session pauses it.
+- Imported calls use the same field mapping (including billing-note payouts) and are kept when old history is cleaned up.
+- Call dates come from `received_at`. Towbook's `createDate` has no timezone, so it is ignored unless the mapping sets `"naive_time_zone"` (for example `"America/Chicago"`). Check one call's time in the dashboard against Towbook before relying on it.
+- Offers are not included: the search covers calls only, and declined or expired offers from before Ridgeline was installed cannot be recovered this way.

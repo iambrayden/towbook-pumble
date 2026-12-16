@@ -44,6 +44,7 @@ class MockAdapter(Adapter):
         self.demo = demo
         self.demo_rate = demo_rate
         self.fetches = 0
+        self.history_per_day = 3
         self._lock = asyncio.Lock()
 
     def _now(self) -> datetime:
@@ -174,6 +175,30 @@ class MockAdapter(Adapter):
                 offers=[copy.deepcopy(r) for r in self._offers.values()],
                 calls=[copy.deepcopy(r) for r in self._calls.values()],
             )
+
+    async def search_calls(self, start, end):
+        async with self._lock:
+            if self.fail_auth:
+                raise AuthExpired("Mock session expired")
+            if self.fail_network > 0:
+                self.fail_network -= 1
+                raise SourceUnavailable("Mock network interruption")
+        out = []
+        day = start
+        while day <= end:
+            rng = random.Random(day.toordinal())
+            for n in range(self.history_per_day):
+                when = datetime(day.year, day.month, day.day, 8 + n, 0, tzinfo=timezone.utc)
+                status = CallStatus.CANCELLED if rng.random() < 0.1 else CallStatus.COMPLETED
+                out.append(SourceRecord(
+                    kind=Kind.CALL, source_id=f"HIST-{day:%Y%m%d}-{n}", status=status.value,
+                    raw_status=status.value.title(), source=self.name, call_number=f"H{day:%y%m%d}{n}",
+                    account=rng.choice(CLUBS), service=rng.choice(SERVICES), pickup=f"{rng.choice(STREETS)}, {rng.choice(CITIES)}",
+                    vehicle=rng.choice(VEHICLES), driver=rng.choice(DRIVERS),
+                    payout=Decimal(rng.choice(["95.00", "125.50", "185.00"])) if rng.random() > 0.2 else None,
+                    is_manual=rng.random() < 0.3, received_at=when))
+            day += timedelta(days=1)
+        return out, len(out)
 
     async def probe(self) -> list[dict]:
         return [{"endpoint": "mock", "ok": True, "shape": "synthetic SourceRecord list", "note": "Synthetic data only"}]

@@ -5,18 +5,19 @@
   <div style="flex:3"><label>Search</label><input type="text" name="q" value="{{ q }}" placeholder="Call #, request id, account, address, vehicle, driver"></div>
   <div><label>Type</label><select name="kind"><option value="">All</option><option value="offer" {{ 'selected' if kind=='offer' }}>Offers</option><option value="call" {{ 'selected' if kind=='call' }}>Calls</option></select></div>
   <div><label>Status</label><select name="status"><option value="">Any</option>{% for s in statuses %}<option value="{{ s }}" {{ 'selected' if status==s }}>{{ s.replace('_',' ') }}</option>{% endfor %}</select></div>
-  <div><label>First seen within (days)</label><input type="number" name="days" min="1" max="3650" value="{{ days }}"></div>
+  <div><label>History</label><select name="imported"><option value="">Live and imported</option><option value="hide" {{ 'selected' if imported=='hide' }}>Live only</option><option value="only" {{ 'selected' if imported=='only' }}>Imported only</option></select></div>
+  <div><label>Within (days)</label><input type="number" name="days" min="1" max="3650" value="{{ days }}"></div>
   <div style="flex:0"><button type="submit">Search</button></div>
 </form>
 <div class="panel">
 <p class="muted small">{{ total }} results</p>
 <table>
-<thead><tr><th>First seen</th><th>Type</th><th>ID</th><th>Status</th><th>Account</th><th>Service</th><th>Pickup</th><th>Driver</th><th class="num">Driver pay</th>{% if fin %}<th class="num">Payout</th><th class="num">Company</th>{% endif %}</tr></thead>
+<thead><tr><th>Date</th><th>Type</th><th>ID</th><th>Status</th><th>Account</th><th>Service</th><th>Pickup</th><th>Driver</th><th class="num">Driver pay</th>{% if fin %}<th class="num">Payout</th><th class="num">Company</th>{% endif %}</tr></thead>
 <tbody>
 {% for r in rows %}
 <tr>
-  <td class="small" style="white-space:nowrap">{{ r.first_seen_at|lt('%m/%d %I:%M %p') }}</td>
-  <td>{{ r.kind }}{% if r.is_manual %} <span class="pill info">manual</span>{% endif %}{% if r.baseline %} <span class="pill">initial sync</span>{% endif %}</td>
+  <td class="small" style="white-space:nowrap">{{ (r.received_at or r.first_seen_at)|lt('%m/%d/%y %I:%M %p') }}</td>
+  <td>{{ r.kind }}{% if r.is_manual %} <span class="pill info">manual</span>{% endif %}{% if r.imported %} <span class="pill">imported</span>{% elif r.baseline %} <span class="pill">initial sync</span>{% endif %}</td>
   <td><a href="/calls/{{ r.id }}">{{ r.call_number or r.source_id }}</a></td>
   <td><span class="pill {{ r.status }}">{{ r.raw_status or r.status }}</span></td>
   <td>{{ r.account or '—' }}</td><td>{{ r.service or '—' }}</td><td>{{ r.pickup or '—' }}</td><td>{{ r.driver or '—' }}</td>
@@ -26,9 +27,9 @@
 {% else %}<tr><td colspan="11" class="muted">Nothing matches.</td></tr>{% endfor %}
 </tbody></table>
 <div class="pager">
-  {% if page_no > 1 %}<a href="?q={{ q|urlencode }}&kind={{ kind }}&status={{ status }}&days={{ days }}&page_no={{ page_no-1 }}">← Newer</a>{% endif %}
+  {% if page_no > 1 %}<a href="?q={{ q|urlencode }}&kind={{ kind }}&status={{ status }}&days={{ days }}&imported={{ imported }}&page_no={{ page_no-1 }}">← Newer</a>{% endif %}
   <span class="muted small">Page {{ page_no }} of {{ pages }}</span>
-  {% if page_no < pages %}<a href="?q={{ q|urlencode }}&kind={{ kind }}&status={{ status }}&days={{ days }}&page_no={{ page_no+1 }}">Older →</a>{% endif %}
+  {% if page_no < pages %}<a href="?q={{ q|urlencode }}&kind={{ kind }}&status={{ status }}&days={{ days }}&imported={{ imported }}&page_no={{ page_no+1 }}">Older →</a>{% endif %}
 </div>
 </div>
 {% endblock %}

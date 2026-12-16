@@ -15,6 +15,7 @@ TOWBOOK_ORIGIN = "https://app.towbook.com"
 READ_PATHS_EXACT = {
     "/api/callRequests/",
     "/api/calls/",
+    "/api/calls/search",
     "/api/calls/completed",
     "/api/calls/cancelled",
     "/api/calls/Current",

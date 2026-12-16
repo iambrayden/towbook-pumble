@@ -172,3 +172,24 @@ def test_probe_results_are_shown(app_env):
     assert "Probe finished" in r.text
     assert "Last probe (keys and types only)" in r.text
     assert "synthetic SourceRecord list" in r.text
+
+
+def test_history_import_from_dashboard(app_env):
+    client, app, mock, db = app_env
+    sync(app, mock)
+    app.state.services.store.set("history_pause_seconds", 0)
+    token = login(client, "boss")
+    assert "Import call history" in client.get("/integration").text
+    r = client.post("/integration/history/start", data={"csrf": token, "history_start": "2026-05-01", "history_end": "2026-05-02",
+                                                        "history_date_format": "%m/%d/%Y", "history_window_days": "7",
+                                                        "history_split_threshold": "100"})
+    assert "History import started" in r.text
+    import time
+    for _ in range(100):
+        if app.state.services.history.state()["status"] == "finished":
+            break
+        time.sleep(0.02)
+    page = client.get("/calls?imported=only&days=3650").text
+    assert "6 results" in page and "imported" in page
+    bad = client.post("/integration/history/start", data={"csrf": token, "history_start": "2026-05-02", "history_end": "2026-05-01"})
+    assert "before start" in bad.text

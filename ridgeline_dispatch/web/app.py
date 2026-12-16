@@ -5,7 +5,7 @@ import json
 import logging
 from contextlib import asynccontextmanager
 from dataclasses import dataclass
-from datetime import datetime, timedelta, timezone
+from datetime import date, datetime, timedelta, timezone
 from pathlib import Path
 from typing import Any
 from urllib.parse import urlsplit
@@ -36,6 +36,7 @@ from ..security import (
     csrf_ok, hash_password, new_csrf, sees_financials, user_count, validate_password,
 )
 from ..store import ADAPTERS, CHANNELS, Store, clamp_poll
+from ..history import HistoryImporter
 from ..workers import OutboxSender, Poller, retention_loop
 
 log = logging.getLogger(__name__)
@@ -60,6 +61,7 @@ class Services:
         self.engine = SyncEngine(self.store)
         self.poller = Poller(self.store, self.engine, adapter_override)
         self.sender = OutboxSender(self.store, self.engine)
+        self.history = HistoryImporter(self.store, self.engine, self.poller)
         self.signer = SessionSigner(derive_key(box, "session"))
         self.throttle = LoginThrottle()
         self.stop = asyncio.Event()
@@ -81,6 +83,7 @@ def create_app(settings: Settings | None = None, db: Database | None = None, box
     async def lifespan(app: FastAPI):
         migrate(db.engine)
         services.store.load_all_secrets_for_redaction()
+        services.history.mark_interrupted()
         if settings.bootstrap_admin_user and settings.bootstrap_admin_password and user_count(db) == 0:
             create_user(db, settings.bootstrap_admin_user, settings.bootstrap_admin_password, "admin")
             log.info("Created bootstrap admin account %s", settings.bootstrap_admin_user)
@@ -95,6 +98,7 @@ def create_app(settings: Settings | None = None, db: Database | None = None, box
             yield
         finally:
             log.info("Shutting down")
+            await services.history.shutdown()
             services.poller.stop()
             services.sender.stop()
             services.stop.set()
@@ -266,14 +270,19 @@ def create_app(settings: Settings | None = None, db: Database | None = None, box
         return d
 
     @app.get("/calls", response_class=HTMLResponse)
-    async def calls(request: Request, q: str = "", kind: str = "", status: str = "", days: int = 7, page_no: int = 1,
+    async def calls(request: Request, q: str = "", kind: str = "", status: str = "", days: int = 7, page_no: int = 1, imported: str = "",
                     user: CurrentUser = Depends(require("viewer"))):
         fin = sees_financials(user.role)
         q = q.strip()[:100]
         days = max(1, min(int(days or 7), 3650))
         page_no = max(1, int(page_no or 1))
         per = 50
-        conds = [Record.first_seen_at >= datetime.now(timezone.utc) - timedelta(days=days)]
+        when = func.coalesce(Record.received_at, Record.first_seen_at)
+        conds = [when >= datetime.now(timezone.utc) - timedelta(days=days)]
+        if imported == "only":
+            conds.append(Record.imported.is_(True))
+        elif imported == "hide":
+            conds.append(Record.imported.is_(False))
         if kind in ("offer", "call"):
             conds.append(Record.kind == kind)
         if status:
@@ -285,10 +294,10 @@ def create_app(settings: Settings | None = None, db: Database | None = None, box
                              Record.driver.ilike(like), Record.service.ilike(like)))
         with db.session() as s:
             total = s.scalar(select(func.count(Record.id)).where(and_(*conds))) or 0
-            rows = list(s.scalars(select(Record).where(and_(*conds)).order_by(Record.first_seen_at.desc()).offset((page_no - 1) * per).limit(per)))
+            rows = list(s.scalars(select(Record).where(and_(*conds)).order_by(when.desc()).offset((page_no - 1) * per).limit(per)))
         statuses = sorted({s.value for s in OfferStatus} | {s.value for s in CallStatus})
         return page(request, "calls.html", user, rows=[scrub(r, fin) for r in rows], total=total, q=q, kind=kind,
-                    status=status, days=days, page_no=page_no, pages=max(1, (total + per - 1) // per), statuses=statuses)
+                    status=status, days=days, page_no=page_no, imported=imported, pages=max(1, (total + per - 1) // per), statuses=statuses)
 
     @app.get("/calls/{rid}", response_class=HTMLResponse)
     async def call_detail(request: Request, rid: int, user: CurrentUser = Depends(require("viewer"))):
@@ -420,7 +429,8 @@ def create_app(settings: Settings | None = None, db: Database | None = None, box
         creds = {k: services.store.has_secret(k) for k in ("towbook_cookie", "towbook_username", "towbook_password")}
         probe = getattr(request.app.state, "last_probe", None)
         return page(request, "integration.html", user, cfg=cfg, adapters=ADAPTERS, mapping_text=mapping_text,
-                    creds=creds, probe=probe, channels=CHANNELS + ["single"], is_mock=cfg.get("adapter") == "mock")
+                    creds=creds, probe=probe, channels=CHANNELS + ["single"], is_mock=cfg.get("adapter") == "mock",
+                    history=services.history.state(), history_running=services.history.running)
 
     @app.post("/integration")
     async def integration_save(request: Request, user: CurrentUser = Depends(require("admin"))):
@@ -530,6 +540,44 @@ def create_app(settings: Settings | None = None, db: Database | None = None, box
         if res.ok:
             return back("/integration", msg=f"Pumble accepted the test message for {channel} (HTTP {res.status}). Check the channel.")
         return back("/integration", err=f"Test message for {channel} failed: {res.error}")
+
+    @app.post("/integration/history/{action}")
+    async def history_action(request: Request, action: str, user: CurrentUser = Depends(require("admin"))):
+        form = await form_with_csrf(request, user)
+        st = services.store
+        try:
+            if action == "start":
+                start = date.fromisoformat(form.get("history_start", ""))
+                end = date.fromisoformat(form.get("history_end", ""))
+                fmt = (form.get("history_date_format") or "%m/%d/%Y").strip()
+                try:
+                    sample = date(2026, 1, 31).strftime(fmt)
+                except ValueError:
+                    sample = ""
+                if "%" not in fmt or not sample or len(fmt) > 20:
+                    return back("/integration", err="Date format must be a strftime pattern such as %m/%d/%Y")
+                window = int(form.get("history_window_days") or 7)
+                threshold = int(form.get("history_split_threshold") or 100)
+                if not (1 <= window <= 31 and 10 <= threshold <= 100000):
+                    return back("/integration", err="Window must be 1-31 days and the split threshold at least 10")
+                st.set("history_date_format", fmt)
+                st.set("history_window_days", window)
+                st.set("history_split_threshold", threshold)
+                await services.poller.current_adapter()
+                services.history.start(start, end)
+                services.store.audit(user.username, "history_import_started", f"{start} to {end}")
+                return back("/integration", msg="History import started. Calls are stored without posting to Pumble.")
+            if action == "resume":
+                services.history.resume()
+                return back("/integration", msg="History import resumed")
+            if action == "stop":
+                services.history.stop()
+                return back("/integration", msg="Stopping the history import after the current request")
+        except ValueError as exc:
+            return back("/integration", err=str(exc))
+        except Exception as exc:
+            return back("/integration", err=f"Could not start the import: {redact(str(exc))}")
+        return back("/integration", err="Unknown action")
 
     @app.post("/integration/mock/{action}")
     async def mock_action(request: Request, action: str, user: CurrentUser = Depends(require("admin"))):

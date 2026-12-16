@@ -15,7 +15,7 @@ from __future__ import annotations
 import abc
 import enum
 from dataclasses import dataclass, field
-from datetime import datetime
+from datetime import date, datetime
 from decimal import Decimal
 from typing import Any
 
@@ -120,6 +120,10 @@ class Adapter(abc.ABC):
 
     async def probe(self) -> list[dict[str, Any]]:
         return []
+
+    async def search_calls(self, start: date, end: date) -> tuple[list[SourceRecord], int]:
+        """Calls Towbook lists for a date range, and how many items the response held. Read-only."""
+        raise AdapterError("History import is not available with this integration method")
 
     async def close(self) -> None:
         return None
