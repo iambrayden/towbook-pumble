@@ -1,0 +1,108 @@
+{% extends "base.html" %}
+{% block title %}Reports{% endblock %}
+{% macro metric(g) -%}
+{%- if sort == 'calls' -%}{{ g.calls }}{%- elif sort == 'company' -%}{{ g.company|money }}{%- elif sort == 'average' -%}{{ g.average|money if g.average is not none else '' }}{%- else -%}{{ g.gross|money }}{%- endif -%}
+{%- endmacro %}
+{% macro metric_raw(g) -%}
+{%- if sort == 'calls' -%}{{ g.calls }}{%- elif sort == 'company' -%}{{ g.company }}{%- elif sort == 'average' -%}{{ g.average or 0 }}{%- else -%}{{ g.gross }}{%- endif -%}
+{%- endmacro %}
+{% set metric_names = {'gross': 'Payout', 'company': 'Company share', 'calls': 'Calls', 'average': 'Average payout'} %}
+{% macro ranking(title, groups, maxkey) %}
+<section class="panel flush">
+  <h2>{{ title }}</h2>
+  <div class="tablewrap"><table>
+  <thead><tr><th>{{ title.split(' ')[-1]|capitalize }}</th><th>{{ metric_names[sort] }}</th><th class="num"></th><th class="num">Calls</th><th class="num">{{ 'Payout' if sort == 'company' else 'Company' }}</th></tr></thead>
+  <tbody>
+  {% for g in groups[:15] %}
+  <tr>
+    <td class="clip" title="{{ g.name }}">{{ g.name }}</td>
+    <td class="barcell"><div class="bar"><i style="width:{{ '%.1f'|format(bar_pct(metric_raw(g), rep.max_values[maxkey])) }}%"></i></div></td>
+    <td class="num">{{ metric(g) }}</td>
+    <td class="num">{{ g.calls }}</td>
+    <td class="num">{% if sort == 'company' %}{{ g.gross|money if g.priced else '' }}{% else %}{{ g.company|money if g.priced else '' }}{% endif %}</td>
+  </tr>
+  {% else %}<tr><td colspan="5" class="empty">No calls in this range.</td></tr>{% endfor %}
+  </tbody></table></div>
+  {% if groups|length > 15 %}<p class="small faint" style="padding:0 18px">{{ groups|length - 15 }} more in the CSV download.</p>{% endif %}
+</section>
+{% endmacro %}
+{% block content %}
+<div class="head"><h1>Reports</h1>
+  <span class="sub">{% if rng.start or rng.end %}{{ rng.start.strftime('%b %d, %Y') if rng.start else 'Start' }} to {{ rng.end.strftime('%b %d, %Y') if rng.end else 'today' }}{% else %}All time{% endif %}</span>
+  <div class="acts"><a class="btn ghost small" href="/reports.csv?{{ range_qs }}">Download CSV</a></div>
+</div>
+<nav class="chips">
+  {% for k, label in [('month','This month'),('last_month','Last month'),('90','Last 90 days'),('ytd','This year'),('12m','Last 12 months'),('all','All time')] %}
+  <a class="{{ 'on' if preset == k }}" href="/reports?range={{ k }}&sort={{ sort }}">{{ label }}</a>
+  {% endfor %}
+</nav>
+<form class="filters" method="get" action="/reports">
+  <div><label for="from">From</label><input id="from" type="date" name="from" value="{{ rng.start.isoformat() if rng.start else '' }}"></div>
+  <div><label for="to">To</label><input id="to" type="date" name="to" value="{{ rng.end.isoformat() if rng.end else '' }}"></div>
+  <input type="hidden" name="sort" value="{{ sort }}">
+  <div style="min-width:0"><button class="ghost" type="submit">Apply</button></div>
+</form>
+
+{% set t = rep.total %}
+<dl class="figs">
+  <div><dt>Payout</dt><dd>{{ t.gross|money }}</dd></div>
+  <div><dt>Company share</dt><dd>{{ t.company|money }}</dd></div>
+  <div><dt>Driver pay</dt><dd>{{ t.driver_pay|money }}</dd></div>
+  <div><dt>Calls</dt><dd>{{ t.calls }}<small>{{ t.completed }} done, {{ t.cancelled }} cancelled</small></dd></div>
+  <div><dt>Average payout</dt><dd>{{ t.average|money if t.average is not none else '—' }}</dd></div>
+</dl>
+<dl class="figs">
+  <div><dt>Invoiced</dt><dd>{{ rep.invoiced|money }}</dd></div>
+  <div><dt>Collected</dt><dd>{{ rep.collected|money }}</dd></div>
+  <div><dt><a href="/billing?tab=open">Unpaid</a></dt><dd>{{ rep.open_balance|money }}</dd></div>
+  <div><dt><a href="/billing">Not invoiced</a></dt><dd>{{ rep.not_invoiced }}<small>calls</small></dd></div>
+  <div class="{{ 'owed' if rep.driver_owed > 0 }}"><dt><a href="/drivers">Owed to drivers</a></dt><dd>{{ rep.driver_owed|money }}</dd></div>
+</dl>
+{% if t.pending %}<p class="note">{{ t.pending }} finished call{{ ' has' if t.pending == 1 else 's have' }} no payout yet, so {{ 'it is' if t.pending == 1 else 'they are' }} left out of the money figures.</p>{% endif %}
+
+{% if trend %}
+<section class="panel chart">
+  <h2>Payout by month</h2>
+  <svg viewBox="0 0 {{ trend.width }} {{ trend.height }}" role="img" aria-label="Payout by month, column chart. The month table below has the same figures.">
+    <g class="grid">
+      {% for tk in trend.ticks %}<line x1="{{ trend.left }}" x2="{{ trend.right }}" y1="{{ tk.y }}" y2="{{ tk.y }}"></line><text x="{{ trend.left - 8 }}" y="{{ tk.y + 4 }}" text-anchor="end">{{ tk.value|money|replace('.00','') }}</text>{% endfor %}
+    </g>
+    {% for b in trend.bars %}
+    <g class="m"><title>{{ month_label(b.key) }}: {{ b.gross|money }} payout, {{ b.company|money }} company share, {{ b.calls }} calls</title>
+      <rect class="hit" x="{{ b.x - 2 }}" y="8" width="{{ b.w + 4 }}" height="{{ trend.base - 8 }}"></rect>
+      {% if b.h > 0 %}<path class="col" d="M{{ b.x }},{{ trend.base }} V{{ b.y + ([4, b.h]|min) }} q0,-{{ [4, b.h]|min }} {{ [4, b.h]|min }},-{{ [4, b.h]|min }} H{{ b.x + b.w - ([4, b.h]|min) }} q{{ [4, b.h]|min }},0 {{ [4, b.h]|min }},{{ [4, b.h]|min }} V{{ trend.base }} Z"></path>{% endif %}
+    </g>
+    {% endfor %}
+    <g class="xl">{% for b in trend.bars %}{% if b.show_label %}<text x="{{ b.x + b.w / 2 }}" y="{{ trend.height - 6 }}" text-anchor="middle">{{ b.label }}{{ (" '" ~ b.year[2:]) if b.label == 'Jan' or loop.first }}</text>{% endif %}{% endfor %}</g>
+  </svg>
+</section>
+{% endif %}
+
+<p class="sorts">Rank by {% for k, label in [('gross','payout'),('company','company share'),('calls','calls'),('average','average payout')] %}<a class="{{ 'on' if sort == k }}" href="/reports?{{ range_qs }}&sort={{ k }}">{{ label }}</a>{% endfor %}</p>
+<div class="cols">
+  {{ ranking('By service', rep.services, 'services') }}
+  {{ ranking('By account', rep.accounts, 'accounts') }}
+</div>
+
+<div class="cols">
+<section class="panel flush">
+  <h2>By driver</h2>
+  <div class="tablewrap"><table>
+  <thead><tr><th>Driver</th><th class="num">Calls</th><th class="num">Payout</th><th class="num">Driver pay</th><th class="num">Company</th></tr></thead>
+  <tbody>
+  {% for g in rep.drivers %}<tr><td>{{ g.name }}</td><td class="num">{{ g.calls }}</td><td class="num">{{ g.gross|money }}</td><td class="num">{{ g.driver_pay|money }}</td><td class="num">{{ g.company|money }}</td></tr>
+  {% else %}<tr><td colspan="5" class="empty">No calls in this range.</td></tr>{% endfor %}
+  </tbody></table></div>
+</section>
+<section class="panel flush">
+  <h2>By month</h2>
+  <div class="tablewrap"><table>
+  <thead><tr><th>Month</th><th class="num">Calls</th><th class="num">Payout</th><th class="num">Company</th><th class="num">Avg</th></tr></thead>
+  <tbody>
+  {% for g in rep.months|reverse %}<tr><td>{{ month_label(g.name) }}</td><td class="num">{{ g.calls }}</td><td class="num">{{ g.gross|money }}</td><td class="num">{{ g.company|money }}</td><td class="num">{{ g.average|money if g.average is not none else '' }}</td></tr>
+  {% else %}<tr><td colspan="5" class="empty">No calls in this range.</td></tr>{% endfor %}
+  </tbody></table></div>
+</section>
+</div>
+<p class="small faint">Payout is the Towbook billing-note amount, or an admin override. Only finished calls with a payout count toward money figures. Accounts are the Towbook account (motor club or vendor).</p>
+{% endblock %}

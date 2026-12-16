@@ -28,9 +28,15 @@ def m0002_imported_flag(conn: Connection) -> None:
     conn.execute(text("CREATE INDEX IF NOT EXISTS ix_records_received ON records (received_at)"))
 
 
+def m0003_bookkeeping(conn: Connection) -> None:
+    names = ["call_ledger", "payments", "driver_payouts", "driver_payout_items"]
+    Base.metadata.create_all(conn, tables=[Base.metadata.tables[n] for n in names])
+
+
 MIGRATIONS = [
     (1, "initial schema", m0001_initial),
     (2, "history import flag", m0002_imported_flag),
+    (3, "call bookkeeping, payments and driver payouts", m0003_bookkeeping),
 ]
 
 

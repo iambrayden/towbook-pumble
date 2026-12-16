@@ -130,5 +130,5 @@ def test_migration_from_version_1(tmp_path):
         MIGRATIONS[0][2](conn)
         conn.execute(text("ALTER TABLE records DROP COLUMN imported"))
         conn.execute(SchemaVersion.__table__.insert().values(version=1))
-    assert migrate(eng) == 2
+    assert migrate(eng) == 3
     assert "imported" in {c["name"] for c in inspect(eng).get_columns("records")}

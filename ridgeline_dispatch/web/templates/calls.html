@@ -1,35 +1,73 @@
 {% extends "base.html" %}
+{% block title %}Calls{% endblock %}
 {% block content %}
-<h1>Call history</h1>
-<form class="panel row" method="get" action="/calls">
-  <div style="flex:3"><label>Search</label><input type="text" name="q" value="{{ q }}" placeholder="Call #, request id, account, address, vehicle, driver"></div>
-  <div><label>Type</label><select name="kind"><option value="">All</option><option value="offer" {{ 'selected' if kind=='offer' }}>Offers</option><option value="call" {{ 'selected' if kind=='call' }}>Calls</option></select></div>
-  <div><label>Status</label><select name="status"><option value="">Any</option>{% for s in statuses %}<option value="{{ s }}" {{ 'selected' if status==s }}>{{ s.replace('_',' ') }}</option>{% endfor %}</select></div>
-  <div><label>History</label><select name="imported"><option value="">Live and imported</option><option value="hide" {{ 'selected' if imported=='hide' }}>Live only</option><option value="only" {{ 'selected' if imported=='only' }}>Imported only</option></select></div>
-  <div><label>Within (days)</label><input type="number" name="days" min="1" max="3650" value="{{ days }}"></div>
-  <div style="flex:0"><button type="submit">Search</button></div>
+<div class="head"><h1>Calls</h1><span class="sub">{{ total }} match{{ '' if total == 1 else 'es' }}</span>
+  {% if fin %}<div class="acts"><a class="btn ghost small" href="/calls.csv?{{ qs }}">Download CSV</a></div>{% endif %}
+</div>
+<nav class="chips"><a class="on" href="/calls">Calls</a><a href="/calls?view=offers">Digital offers</a></nav>
+<form class="filters" method="get" action="/calls">
+  <div class="grow"><label for="q">Search</label><input id="q" type="search" name="q" value="{{ f.q }}" placeholder="Call #, invoice #, account, address, vehicle"></div>
+  <div><label for="from">From</label><input id="from" type="date" name="from" value="{{ f['from'] or '' }}"></div>
+  <div><label for="to">To</label><input id="to" type="date" name="to" value="{{ f['to'] or '' }}"></div>
+  <div><label for="status">Status</label><select id="status" name="status"><option value="">Any</option>{% for s in opts.statuses %}<option value="{{ s }}" {{ 'selected' if f.status==s }}>{{ status_label(s, None) }}</option>{% endfor %}</select></div>
+  <div><label for="account">Account</label><select id="account" name="account"><option value="">All accounts</option>{% for a in opts.accounts %}<option {{ 'selected' if f.account==a }}>{{ a }}</option>{% endfor %}</select></div>
+  <div><label for="service">Service</label><select id="service" name="service"><option value="">All services</option>{% for a in opts.services %}<option {{ 'selected' if f.service==a }}>{{ a }}</option>{% endfor %}</select></div>
+  <div><label for="driver">Driver</label><select id="driver" name="driver"><option value="">All drivers</option><option value="-" {{ 'selected' if f.driver=='-' }}>Unassigned</option>{% for a in opts.drivers %}<option {{ 'selected' if f.driver==a }}>{{ a }}</option>{% endfor %}</select></div>
+  {% if fin %}
+  <div><label for="inv">Invoice</label><select id="inv" name="inv"><option value="">Any</option><option value="needs" {{ 'selected' if f.inv=='needs' }}>Needs invoice</option>{% for k, v in inv_labels.items() %}<option value="{{ k }}" {{ 'selected' if f.inv==k }}>{{ v }}</option>{% endfor %}</select></div>
+  <div><label for="pay">Driver pay</label><select id="pay" name="pay"><option value="">Any</option>{% for k, v in pay_states.items() %}<option value="{{ k }}" {{ 'selected' if f.pay==k }}>{{ v }}</option>{% endfor %}</select></div>
+  {% endif %}
+  <div><label for="imported">Source</label><select id="imported" name="imported"><option value="">Live and imported</option><option value="hide" {{ 'selected' if f.imported=='hide' }}>Live only</option><option value="only" {{ 'selected' if f.imported=='only' }}>Imported only</option></select></div>
+  <div style="min-width:0"><button type="submit">Apply</button> <a class="small" href="/calls?from=&to=">All dates</a></div>
 </form>
-<div class="panel">
-<p class="muted small">{{ total }} results</p>
+
+{% if fin and totals %}
+<dl class="figs">
+  <div><dt>Payout, finished calls</dt><dd>{{ totals.gross|money }}{% if totals.pending %}<small>+{{ totals.pending }} pending</small>{% endif %}</dd></div>
+  <div><dt>Driver pay</dt><dd>{{ totals.driver|money }}</dd></div>
+  <div><dt>Company share</dt><dd>{{ totals.company|money }}</dd></div>
+  <div><dt>Unpaid on invoices</dt><dd>{{ totals.balance|money }}</dd></div>
+</dl>
+{% endif %}
+
+<section class="panel flush">
+<div class="tablewrap">
 <table>
-<thead><tr><th>Date</th><th>Type</th><th>ID</th><th>Status</th><th>Account</th><th>Service</th><th>Pickup</th><th>Driver</th><th class="num">Driver pay</th>{% if fin %}<th class="num">Payout</th><th class="num">Company</th>{% endif %}</tr></thead>
+<thead><tr>
+  <th>Date</th><th>Call</th><th>Status</th><th>Account</th><th>Service</th>
+  {% if not fin %}<th>Pickup</th>{% endif %}
+  <th>Driver</th>
+  {% if fin %}<th class="num">Payout</th>{% endif %}
+  <th class="num">Driver pay</th>
+  {% if fin %}<th>Invoice</th><th class="num">Balance</th><th>Driver paid</th>{% endif %}
+</tr></thead>
 <tbody>
-{% for r in rows %}
+{% for r, m in rows %}
 <tr>
-  <td class="small" style="white-space:nowrap">{{ (r.received_at or r.first_seen_at)|lt('%m/%d/%y %I:%M %p') }}</td>
-  <td>{{ r.kind }}{% if r.is_manual %} <span class="pill info">manual</span>{% endif %}{% if r.imported %} <span class="pill">imported</span>{% elif r.baseline %} <span class="pill">initial sync</span>{% endif %}</td>
-  <td><a href="/calls/{{ r.id }}">{{ r.call_number or r.source_id }}</a></td>
-  <td><span class="pill {{ r.status }}">{{ status_label(r.status, r.raw_status) }}</span></td>
-  <td>{{ r.account or '—' }}</td><td>{{ r.service or '—' }}</td><td>{{ r.pickup or '—' }}</td><td>{{ r.driver or '—' }}</td>
-  <td class="num">{{ r.driver_pay|money }}</td>
-  {% if fin %}<td class="num">{{ r.payout|money }}</td><td class="num">{{ r.company_share|money }}</td>{% endif %}
+  <td class="date">{{ (r.received_at or r.first_seen_at)|lt('%m/%d/%y %I:%M%p') }}</td>
+  <td class="id"><a href="/calls/{{ r.id }}">{{ r.call_number or r.source_id }}</a>{% if r.imported %} <span class="faint small" title="Imported from history">h</span>{% endif %}</td>
+  <td><span class="tag {{ r.status }}">{{ status_label(r.status, r.raw_status) }}</span></td>
+  <td class="clip">{{ r.account or '—' }}</td>
+  <td class="clip">{{ r.service or '—' }}</td>
+  {% if not fin %}<td class="clip">{{ r.pickup or '—' }}</td>{% endif %}
+  <td class="clip">{{ m.driver or '—' }}</td>
+  {% if fin %}<td class="num">{% if m.payout is none %}<span class="pending">Pending</span>{% else %}{{ m.payout|money }}{% endif %}</td>{% endif %}
+  <td class="num">{% if m.driver_pay is none %}<span class="pending">Pending</span>{% else %}{{ m.driver_pay|money }}{% endif %}</td>
+  {% if fin %}
+  <td style="white-space:nowrap">{% if m.invoice_number %}<span class="id">{{ m.invoice_number }}</span> {% endif %}{% if r.status == 'completed' or m.invoice_number %}<span class="tag {{ m.invoice_status }}">{{ m.invoice_label }}</span>{% endif %}</td>
+  <td class="num">{{ m.balance|money if m.balance is not none and m.balance != 0 else '' }}</td>
+  <td>{% if m.finished %}<span class="tag {{ m.driver_pay_state }}">{{ pay_states[m.driver_pay_state] }}</span>{% endif %}</td>
+  {% endif %}
 </tr>
-{% else %}<tr><td colspan="11" class="muted">Nothing matches.</td></tr>{% endfor %}
+{% else %}<tr><td colspan="12" class="empty">No calls match these filters. Try a wider date range or <a href="/calls?from=&to=">all dates</a>.</td></tr>{% endfor %}
 </tbody></table>
+</div>
+{% if pages > 1 %}
 <div class="pager">
-  {% if page_no > 1 %}<a href="?q={{ q|urlencode }}&kind={{ kind }}&status={{ status }}&days={{ days }}&imported={{ imported }}&page_no={{ page_no-1 }}">← Newer</a>{% endif %}
+  {% if page_no > 1 %}<a href="?{{ qs }}&page_no={{ page_no-1 }}">Newer</a>{% endif %}
   <span class="muted small">Page {{ page_no }} of {{ pages }}</span>
-  {% if page_no < pages %}<a href="?q={{ q|urlencode }}&kind={{ kind }}&status={{ status }}&days={{ days }}&imported={{ imported }}&page_no={{ page_no+1 }}">Older →</a>{% endif %}
+  {% if page_no < pages %}<a href="?{{ qs }}&page_no={{ page_no+1 }}">Older</a>{% endif %}
 </div>
-</div>
+{% endif %}
+</section>
 {% endblock %}

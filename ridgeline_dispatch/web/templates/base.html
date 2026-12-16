@@ -3,40 +3,59 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
-<title>{% block title %}Ridgeline Dispatch{% endblock %}</title>
+<title>{% block title %}{{ title or 'Ridgeline Admin' }}{% endblock %} · Ridgeline Admin</title>
 <link rel="icon" href="/static/logo.svg">
+<link rel="preload" href="/static/fonts/Barlow-400.woff2" as="font" type="font/woff2" crossorigin>
+<link rel="preload" href="/static/fonts/BarlowSemiCondensed-600.woff2" as="font" type="font/woff2" crossorigin>
 <link rel="stylesheet" href="/static/app.css">
 <script src="/static/app.js" defer></script>
 </head>
 <body>
 {% if user %}
-<header class="top">
-  <div class="brand"><img class="mark" src="/static/logo.svg" alt=""><div>RIDGELINE<small>Dispatch</small></div></div>
-  <nav>
-    {% set p = request.url.path %}
-    <a href="/" class="{{ 'on' if p == '/' }}">Overview</a>
-    <a href="/calls" class="{{ 'on' if p.startswith('/calls') }}">Calls</a>
-    {% if user.role in ('admin','dispatcher') %}<a href="/events" class="{{ 'on' if p.startswith('/events') }}">Notifications</a>{% endif %}
-    {% if is_admin %}
-    <a href="/settings" class="{{ 'on' if p.startswith('/settings') }}">Settings</a>
-    <a href="/integration" class="{{ 'on' if p.startswith('/integration') }}">Integration</a>
-    <a href="/users" class="{{ 'on' if p.startswith('/users') }}">Users</a>
-    {% endif %}
+{% set here = request.url.path %}
+<div class="shell">
+<aside class="side">
+  <a class="plate" href="/"><span><b>RIDGELINE</b><i>Admin</i></span></a>
+  <nav class="nav" aria-label="Main">
+    <h6>Operations</h6>
+    <a href="/" class="{{ 'on' if here == '/' }}">Overview</a>
+    <a href="/calls" class="{{ 'on' if here.startswith('/calls') }}">Calls</a>
+    {% if user.role in ('admin','dispatcher') %}<a href="/events" class="{{ 'on' if here.startswith('/events') }}">Pumble posts</a>{% endif %}
   </nav>
-  <div class="spacer"></div>
+  {% if is_admin %}
+  <nav class="nav" aria-label="Money">
+    <h6>Money</h6>
+    <a href="/billing" class="{{ 'on' if here.startswith('/billing') }}">Billing</a>
+    <a href="/drivers" class="{{ 'on' if here.startswith('/driver') or here.startswith('/payouts') }}">Driver pay</a>
+    <a href="/reports" class="{{ 'on' if here.startswith('/reports') }}">Reports</a>
+  </nav>
+  <nav class="nav" aria-label="Setup">
+    <h6>Setup</h6>
+    <a href="/settings" class="{{ 'on' if here.startswith('/settings') }}">Settings</a>
+    <a href="/integration" class="{{ 'on' if here.startswith('/integration') }}">Towbook</a>
+    <a href="/users" class="{{ 'on' if here.startswith('/users') }}">Users</a>
+  </nav>
+  {% endif %}
   <div class="who">
     {% set st = poller.state %}
-    <span><span class="status-dot {{ 'ok' if st == 'ok' else ('warn' if st in ('idle','disabled') else 'bad') }}"></span>Towbook: {{ st.replace('_',' ') }}</span>
-    <a href="/account">{{ user.username }}</a> <span class="pill">{{ user.role }}</span>
-    <form class="inline" method="post" action="/logout"><input type="hidden" name="csrf" value="{{ user.csrf }}"><button class="ghost" type="submit">Sign out</button></form>
+    <span class="feed"><span class="dot {{ 'ok' if st == 'ok' else ('warn' if st in ('idle','disabled') else 'bad') }}"></span>Towbook {{ st.replace('_',' ') }}</span>
+    <span><a href="/account">{{ user.username }}</a> <span class="faint">· {{ user.role }}</span></span>
+    <form class="inline" method="post" action="/logout"><input type="hidden" name="csrf" value="{{ user.csrf }}"><button class="ghost small" type="submit">Sign out</button></form>
   </div>
-</header>
-{% endif %}
+</aside>
 <main>
+{% if flash %}<div class="flash ok" role="status">{{ flash }}</div>{% endif %}
+{% if error %}<div class="flash bad" role="alert">{{ error }}</div>{% endif %}
+{% block content %}{% endblock %}
+<p class="faint small noprint" style="margin-top:28px">Ridgeline Admin {{ version }}. Reads Towbook; never changes it.</p>
+</main>
+</div>
+{% else %}
+<main class="login">
 {% if flash %}<div class="flash ok">{{ flash }}</div>{% endif %}
 {% if error %}<div class="flash bad">{{ error }}</div>{% endif %}
-{% block content %}{% endblock %}
+{% block anon %}{% endblock %}
 </main>
-<footer class="muted small" style="text-align:center;padding:20px">Ridgeline Dispatch {{ version }} · read-only Towbook monitor</footer>
+{% endif %}
 </body>
 </html>

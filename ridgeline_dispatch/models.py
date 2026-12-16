@@ -1,7 +1,8 @@
-from datetime import datetime, timezone
+from datetime import date, datetime, timezone
 
 from sqlalchemy import (
     Boolean,
+    Date,
     DateTime,
     ForeignKey,
     Index,
@@ -140,3 +141,60 @@ class AuditLog(Base):
     action: Mapped[str] = mapped_column(String(64))
     detail: Mapped[str] = mapped_column(Text, default="")
     created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=utcnow)
+
+
+class CallLedger(Base):
+    """Admin bookkeeping for one call. Kept only in Ridgeline; never sent to Towbook."""
+
+    __tablename__ = "call_ledger"
+    record_id: Mapped[int] = mapped_column(ForeignKey("records.id", ondelete="CASCADE"), primary_key=True)
+    invoice_number: Mapped[str | None] = mapped_column(String(64), nullable=True, index=True)
+    invoice_date: Mapped[date | None] = mapped_column(Date, nullable=True)
+    invoice_amount: Mapped[str | None] = mapped_column(String(24), nullable=True)
+    closed_reason: Mapped[str | None] = mapped_column(String(24), nullable=True)
+    payout_override: Mapped[str | None] = mapped_column(String(24), nullable=True)
+    driver_pay_override: Mapped[str | None] = mapped_column(String(24), nullable=True)
+    driver_override: Mapped[str | None] = mapped_column(String(255), nullable=True)
+    admin_notes: Mapped[str | None] = mapped_column(Text, nullable=True)
+    updated_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=utcnow, onupdate=utcnow)
+    updated_by: Mapped[str | None] = mapped_column(String(64), nullable=True)
+
+
+class Payment(Base):
+    """Money received against a call's invoice."""
+
+    __tablename__ = "payments"
+    id: Mapped[int] = mapped_column(Integer, primary_key=True)
+    record_id: Mapped[int] = mapped_column(ForeignKey("records.id", ondelete="CASCADE"), index=True)
+    received_on: Mapped[date] = mapped_column(Date)
+    amount: Mapped[str] = mapped_column(String(24))
+    method: Mapped[str] = mapped_column(String(16))
+    reference: Mapped[str | None] = mapped_column(String(128), nullable=True)
+    note: Mapped[str | None] = mapped_column(Text, nullable=True)
+    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=utcnow)
+    created_by: Mapped[str | None] = mapped_column(String(64), nullable=True)
+
+
+class DriverPayout(Base):
+    __tablename__ = "driver_payouts"
+    id: Mapped[int] = mapped_column(Integer, primary_key=True)
+    driver: Mapped[str] = mapped_column(String(255), index=True)
+    paid_on: Mapped[date] = mapped_column(Date)
+    method: Mapped[str] = mapped_column(String(16))
+    reference: Mapped[str | None] = mapped_column(String(128), nullable=True)
+    note: Mapped[str | None] = mapped_column(Text, nullable=True)
+    total: Mapped[str] = mapped_column(String(24))
+    voided: Mapped[bool] = mapped_column(Boolean, default=False)
+    voided_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)
+    voided_by: Mapped[str | None] = mapped_column(String(64), nullable=True)
+    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=utcnow)
+    created_by: Mapped[str | None] = mapped_column(String(64), nullable=True)
+
+
+class DriverPayoutItem(Base):
+    __tablename__ = "driver_payout_items"
+    id: Mapped[int] = mapped_column(Integer, primary_key=True)
+    payout_id: Mapped[int] = mapped_column(ForeignKey("driver_payouts.id", ondelete="CASCADE"), index=True)
+    record_id: Mapped[int | None] = mapped_column(ForeignKey("records.id", ondelete="SET NULL"), nullable=True, index=True)
+    description: Mapped[str] = mapped_column(String(255))
+    amount: Mapped[str] = mapped_column(String(24))

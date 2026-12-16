@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# Installs Ridgeline Dispatch as a systemd service on Debian 12+ or Ubuntu 22.04+
+# Installs Ridgeline Admin as a systemd service on Debian 12+ or Ubuntu 22.04+
 # (for example a Proxmox LXC container). Run as root from the project directory.
 #   sudo ./deploy/install.sh            # install or upgrade
 #   sudo ./deploy/install.sh --browser  # also install Playwright Chromium for the browser monitor
@@ -14,7 +14,7 @@ if [[ -f "$SCRIPT_DIR/pyproject.toml" ]]; then
 elif [[ -f "$SCRIPT_DIR/../pyproject.toml" ]]; then
   SRC_DIR="$(cd "$SCRIPT_DIR/.." && pwd)"
 else
-  echo "Cannot find the Ridgeline Dispatch source (pyproject.toml) next to this script." >&2
+  echo "Cannot find the Ridgeline Admin source (pyproject.toml) next to this script." >&2
   echo "Extract the full project archive and run ./deploy/install.sh from inside it." >&2
   exit 1
 fi

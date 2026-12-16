@@ -1,6 +1,6 @@
 {% extends "base.html" %}
 {% block content %}
-<h1>Settings</h1>
+<div class="head"><h1>Settings</h1></div>
 <div class="cols">
 <form class="panel" method="post" action="/settings">
   <input type="hidden" name="csrf" value="{{ user.csrf }}">
@@ -8,6 +8,11 @@
   <label>Driver commission (% of Towbook payout)</label>
   <input type="text" name="driver_commission_percent" value="{{ cfg.driver_commission_percent }}" inputmode="decimal">
   <p class="muted small">Driver pay is rounded to the cent; the company share is the rest of the payout. A new rate applies to payouts recorded or changed after it is saved.</p>
+
+  <h2 style="margin-top:20px">Bookkeeping</h2>
+  <label>Track invoices and driver pay from</label>
+  <input type="date" name="bookkeeping_start_date" value="{{ cfg.bookkeeping_start_date or '' }}">
+  <p class="muted small">Calls before this date stay in reports but do not show as needing an invoice or as owed to a driver. Use the date you started tracking here. Leave empty to track every call.</p>
 
   <h2 style="margin-top:20px">Polling and time</h2>
   <div class="row">
@@ -36,8 +41,9 @@
   </div>
 
   <h2 style="margin-top:20px">Retention</h2>
+  <p class="muted small">Calls and their bookkeeping are never deleted.</p>
   <div class="row">
-    <div><label>Keep history (days)</label><input type="number" min="1" max="3650" name="retention_days" value="{{ cfg.retention_days }}"></div>
+    <div><label>Keep offers and Pumble posts (days)</label><input type="number" min="1" max="3650" name="retention_days" value="{{ cfg.retention_days }}"></div>
     <div><label>Keep raw Towbook data (days)</label><input type="number" min="1" max="3650" name="raw_retention_days" value="{{ cfg.raw_retention_days }}"></div>
   </div>
   <p><button type="submit">Save settings</button></p>

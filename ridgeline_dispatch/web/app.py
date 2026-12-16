@@ -93,7 +93,7 @@ def create_app(settings: Settings | None = None, db: Database | None = None, box
                 asyncio.create_task(services.sender.run(), name="outbox"),
                 asyncio.create_task(retention_loop(services.store, services.stop), name="retention"),
             ]
-        log.info("Ridgeline Dispatch %s started", __version__)
+        log.info("Ridgeline Admin %s started", __version__)
         try:
             yield
         finally:
@@ -111,7 +111,7 @@ def create_app(settings: Settings | None = None, db: Database | None = None, box
             await services.sender.close()
             db.dispose()
 
-    app = FastAPI(title="Ridgeline Dispatch", version=__version__, lifespan=lifespan, docs_url=None, redoc_url=None, openapi_url=None)
+    app = FastAPI(title="Ridgeline Admin", version=__version__, lifespan=lifespan, docs_url=None, redoc_url=None, openapi_url=None)
     app.state.services = services
     templates = Jinja2Templates(directory=str(HERE / "templates"))
     app.mount("/static", StaticFiles(directory=str(HERE / "static")), name="static")
@@ -199,8 +199,13 @@ def create_app(settings: Settings | None = None, db: Database | None = None, box
             q["msg"] = msg
         if err:
             q["err"] = err
-        return RedirectResponse(path + ("?" + urlencode(q) if q else ""), status_code=303)
+        return RedirectResponse(path + ((("&" if "?" in path else "?") + urlencode(q)) if q else ""), status_code=303)
 
+
+    from types import SimpleNamespace
+    from .books import register as register_books
+    helpers = SimpleNamespace(db=db, services=services, require=require, page=page, back=back, tzname=tzname)
+    register_books(app, helpers)
 
     @app.get("/healthz")
     async def healthz():
@@ -258,66 +263,11 @@ def create_app(settings: Settings | None = None, db: Database | None = None, box
     async def home(request: Request, user: CurrentUser = Depends(require("viewer"))):
         fin = sees_financials(user.role)
         m = await asyncio.to_thread(overview, db, tzname(), fin)
+        books = await asyncio.to_thread(helpers.books_overview) if fin else None
         with db.session() as s:
             recent = list(s.scalars(select(Event).order_by(Event.id.desc()).limit(15)))
-        return page(request, "overview.html", user, m=m, recent=recent, adapter=services.store.get("adapter"),
+        return page(request, "overview.html", user, m=m, books=books, recent=recent, adapter=services.store.get("adapter"),
                     checkpoint=services.store.checkpoint("last_success_at"))
-
-    def scrub(row: Record, fin: bool) -> dict:
-        d = {c.name: getattr(row, c.name) for c in Record.__table__.columns}
-        if not fin:
-            for f in FINANCIAL_FIELDS + ("raw_json",):
-                d[f] = None
-        return d
-
-    @app.get("/calls", response_class=HTMLResponse)
-    async def calls(request: Request, q: str = "", kind: str = "", status: str = "", days: int = 7, page_no: int = 1, imported: str = "",
-                    user: CurrentUser = Depends(require("viewer"))):
-        fin = sees_financials(user.role)
-        q = q.strip()[:100]
-        days = max(1, min(int(days or 7), 3650))
-        page_no = max(1, int(page_no or 1))
-        per = 50
-        when = func.coalesce(Record.received_at, Record.first_seen_at)
-        conds = [when >= datetime.now(timezone.utc) - timedelta(days=days)]
-        if imported == "only":
-            conds.append(Record.imported.is_(True))
-        elif imported == "hide":
-            conds.append(Record.imported.is_(False))
-        if kind in ("offer", "call"):
-            conds.append(Record.kind == kind)
-        if status:
-            conds.append(Record.status == status[:32])
-        if q:
-            like = f"%{q.replace('%', '').replace('_', '')}%"
-            conds.append(or_(Record.source_id.ilike(like), Record.call_number.ilike(like), Record.account.ilike(like),
-                             Record.pickup.ilike(like), Record.destination.ilike(like), Record.vehicle.ilike(like),
-                             Record.driver.ilike(like), Record.service.ilike(like)))
-        with db.session() as s:
-            total = s.scalar(select(func.count(Record.id)).where(and_(*conds))) or 0
-            rows = list(s.scalars(select(Record).where(and_(*conds)).order_by(when.desc()).offset((page_no - 1) * per).limit(per)))
-        statuses = sorted({s.value for s in OfferStatus} | {s.value for s in CallStatus})
-        return page(request, "calls.html", user, rows=[scrub(r, fin) for r in rows], total=total, q=q, kind=kind,
-                    status=status, days=days, page_no=page_no, imported=imported, pages=max(1, (total + per - 1) // per), statuses=statuses)
-
-    @app.get("/calls/{rid}", response_class=HTMLResponse)
-    async def call_detail(request: Request, rid: int, user: CurrentUser = Depends(require("viewer"))):
-        fin = sees_financials(user.role)
-        with db.session() as s:
-            row = s.get(Record, rid)
-            if row is None:
-                raise HTTPException(404, "Not found")
-            events = list(s.scalars(select(Event).where(Event.record_id == rid).order_by(Event.id)))
-            msgs = list(s.scalars(select(OutboxMessage).where(OutboxMessage.event_id.in_([e.id for e in events])).order_by(OutboxMessage.id))) if events else []
-        if not fin:
-            msgs = [m for m in msgs if m.audience != "admin"]
-        raw = None
-        if fin and row.raw_json:
-            try:
-                raw = json.dumps(json.loads(row.raw_json), indent=2)[:50000]
-            except ValueError:
-                raw = None
-        return page(request, "call_detail.html", user, r=scrub(row, fin), events=events, msgs=msgs, raw=raw)
 
     @app.get("/events", response_class=HTMLResponse)
     async def events_page(request: Request, status: str = "", user: CurrentUser = Depends(require("dispatcher"))):
@@ -384,6 +334,16 @@ def create_app(settings: Settings | None = None, db: Database | None = None, box
         field_name = (form.get("pumble_text_field") or "text").strip()
         if not field_name.isidentifier():
             return back("/settings", err="Pumble text field must be a simple field name")
+        start_raw = (form.get("bookkeeping_start_date") or "").strip()
+        if start_raw:
+            try:
+                date.fromisoformat(start_raw)
+            except ValueError:
+                return back("/settings", err="Bookkeeping start date must be a date")
+        old_start = st.get("bookkeeping_start_date") or ""
+        st.set("bookkeeping_start_date", start_raw)
+        if old_start != start_raw:
+            services.store.audit(user.username, "bookkeeping_start_changed", f"{old_start or 'none'} -> {start_raw or 'none'}")
         old_pct = st.get("driver_commission_percent")
         st.set("driver_commission_percent", format(pct.normalize(), "f"))
         st.set("timezone", tz)
@@ -534,7 +494,7 @@ def create_app(settings: Settings | None = None, db: Database | None = None, box
             return back("/integration", err=f"No webhook configured for {channel}")
         client = PumbleClient(text_field=services.store.get("pumble_text_field") or "text")
         try:
-            res = await client.send(url, f"[Ridgeline Dispatch] Test message for #{channel}. No action is needed.")
+            res = await client.send(url, f"[Ridgeline Admin] Test message for #{channel}. No action is needed.")
         finally:
             await client.close()
         services.store.audit(user.username, "webhook_test", f"{channel}: {res.status}")

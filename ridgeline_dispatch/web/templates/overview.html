@@ -1,46 +1,56 @@
 {% extends "base.html" %}
+{% block title %}Overview{% endblock %}
 {% block content %}
-<div data-autorefresh="20"></div>
-<h1>Overview</h1>
-{% if adapter == 'disabled' %}<div class="note">The Towbook integration is disabled. An admin can choose a method under Integration.</div>{% endif %}
-{% if adapter == 'mock' %}<div class="note">Running on the mock adapter. All data shown is synthetic.</div>{% endif %}
-{% if poller.last_error %}<div class="flash bad">Integration: {{ poller.last_error }}</div>{% endif %}
-<div class="grid">
-  <div class="tile"><div class="v">{{ m.offers_today }}</div><div class="l">Offers received</div></div>
-  <div class="tile"><div class="v">{{ m.pending_offers }}</div><div class="l">Offers open now</div></div>
-  <div class="tile"><div class="v">{{ m.accepted_waiting }}</div><div class="l">Accepted, awaiting award</div></div>
-  <div class="tile"><div class="v">{{ m.awarded_today }}</div><div class="l">Awarded</div></div>
-  <div class="tile"><div class="v">{{ m.missed_today }}</div><div class="l">Missed / not awarded</div></div>
-  <div class="tile"><div class="v">{{ m.active_calls }}</div><div class="l">Active calls</div></div>
-  <div class="tile"><div class="v">{{ m.completed_today }}</div><div class="l">Completed</div></div>
-  <div class="tile"><div class="v">{{ m.sent_24h }}</div><div class="l">Posts sent (24h)</div></div>
-  <div class="tile"><div class="v">{{ m.outbox_pending }}</div><div class="l">Posts queued</div></div>
-  <div class="tile"><div class="v" style="color:{{ 'var(--bad)' if m.outbox_dead else 'inherit' }}">{{ m.outbox_dead }}</div><div class="l">Posts failed</div></div>
-  {% if fin %}
-  <div class="tile fin"><div class="v">{{ m.completed_payout_today|money }}</div><div class="l">Completed payout</div></div>
-  <div class="tile fin"><div class="v">{{ m.completed_driver_pay_today|money }}</div><div class="l">Driver pay</div></div>
-  <div class="tile fin"><div class="v">{{ m.completed_company_today|money }}</div><div class="l">Company share</div></div>
-  <div class="tile fin"><div class="v">{{ m.completed_missing_payout_today }}</div><div class="l">Completed, payout pending</div></div>
-  {% endif %}
-</div>
-<div class="cols">
-  <div class="panel">
-    <h2>Integration</h2>
+<div data-autorefresh="30"></div>
+<div class="head"><h1>Overview</h1><span class="sub">Today so far</span></div>
+{% if adapter == 'disabled' %}<div class="note warn">Towbook monitoring is off. Choose a connection method under <a href="/integration">Towbook</a>.</div>{% endif %}
+{% if adapter == 'mock' %}<div class="note">Running on the mock adapter. Everything here is test data.</div>{% endif %}
+{% if poller.last_error %}<div class="flash bad">Towbook: {{ poller.last_error }}</div>{% endif %}
+
+<dl class="figs">
+  <div><dt>Offers received</dt><dd>{{ m.offers_today }}</dd></div>
+  <div><dt>Offers open</dt><dd>{{ m.pending_offers }}</dd></div>
+  <div><dt>Accepted, no award yet</dt><dd>{{ m.accepted_waiting }}</dd></div>
+  <div><dt>Awarded</dt><dd>{{ m.awarded_today }}</dd></div>
+  <div><dt>Missed</dt><dd>{{ m.missed_today }}</dd></div>
+  <div><dt>Active calls</dt><dd>{{ m.active_calls }}</dd></div>
+  <div><dt>Completed</dt><dd>{{ m.completed_today }}</dd></div>
+</dl>
+
+{% if fin %}
+<dl class="figs">
+  <div><dt>Completed payout today</dt><dd>{{ m.completed_payout_today|money }}{% if m.completed_missing_payout_today %}<small>+{{ m.completed_missing_payout_today }} pending</small>{% endif %}</dd></div>
+  <div><dt>Company share today</dt><dd>{{ m.completed_company_today|money }}</dd></div>
+  <div><dt><a href="/billing">Waiting for an invoice</a></dt><dd>{{ books.not_invoiced }}<small>calls</small></dd></div>
+  <div><dt><a href="/billing?tab=open">Unpaid invoices</a></dt><dd>{{ books.open_balance|money }}<small>{{ books.open_count }}</small></dd></div>
+  <div class="{{ 'owed' if books.driver_owed > 0 }}"><dt><a href="/drivers">Owed to drivers</a></dt><dd>{{ books.driver_owed|money }}</dd></div>
+</dl>
+{% endif %}
+
+<div class="cols wide-left">
+  <section class="panel flush">
+    <h2>Latest activity</h2>
+    <div class="tablewrap"><table><tbody>
+    {% for e in recent %}
+      <tr><td class="date">{{ e.created_at|lt('%I:%M %p') }}</td><td>{% if e.record_id %}<a href="/calls/{{ e.record_id }}">{{ e.summary }}</a>{% else %}{{ e.summary }}{% endif %}</td></tr>
+    {% else %}<tr><td class="empty">Nothing yet. New offers and call changes from Towbook show up here.</td></tr>{% endfor %}
+    </tbody></table></div>
+  </section>
+  <section class="panel">
+    <h2>Towbook feed</h2>
     <dl class="kv">
       <dt>Method</dt><dd>{{ adapter }}</dd>
       <dt>State</dt><dd><span class="pill {{ poller.state }}">{{ poller.state.replace('_',' ') }}</span></dd>
-      <dt>Last poll</dt><dd>{{ poller.last_poll_at|lt }}</dd>
-      <dt>Last success</dt><dd>{{ poller.last_success_at|lt }}</dd>
+      <dt>Last check</dt><dd>{{ poller.last_poll_at|lt('%I:%M:%S %p') }}</dd>
+      <dt>Last success</dt><dd>{{ poller.last_success_at|lt('%I:%M:%S %p') }}</dd>
       <dt>Failures in a row</dt><dd>{{ poller.consecutive_failures }}</dd>
     </dl>
-  </div>
-  <div class="panel">
-    <h2>Recent activity</h2>
-    <table><tbody>
-    {% for e in recent %}
-      <tr><td class="muted small" style="white-space:nowrap">{{ e.created_at|lt('%I:%M:%S %p') }}</td><td>{% if e.record_id %}<a href="/calls/{{ e.record_id }}">{{ e.summary }}</a>{% else %}{{ e.summary }}{% endif %}</td></tr>
-    {% else %}<tr><td class="muted">No activity yet.</td></tr>{% endfor %}
-    </tbody></table>
-  </div>
+    <h3>Pumble</h3>
+    <dl class="kv">
+      <dt>Sent, last 24h</dt><dd>{{ m.sent_24h }}</dd>
+      <dt>Queued</dt><dd>{{ m.outbox_pending }}</dd>
+      <dt>Failed</dt><dd class="{{ 'neg' if m.outbox_dead }}">{{ m.outbox_dead }}{% if m.outbox_dead and user.role in ('admin','dispatcher') %} · <a href="/events?status=dead">review</a>{% endif %}</dd>
+    </dl>
+  </section>
 </div>
 {% endblock %}

@@ -32,7 +32,8 @@ def overview(db, tz: str, include_financials: bool) -> dict:
             "sent_24h": s.scalar(select(func.count(OutboxMessage.id)).where(and_(OutboxMessage.status == "sent", OutboxMessage.sent_at >= datetime.now(timezone.utc) - timedelta(hours=24)))) or 0,
         }
         if include_financials:
-            payouts = s.scalars(select(Record).where(and_(Record.kind == "call", Record.status == "completed", Record.last_changed_at >= since))).all()
+            done_today = select(Event.record_id).where(and_(Event.event_type == "call_completed", Event.created_at >= since))
+            payouts = s.scalars(select(Record).where(and_(Record.kind == "call", Record.status == "completed", Record.id.in_(done_today)))).all()
             total = sum((Decimal(r.payout) for r in payouts if r.payout), Decimal("0.00"))
             driver = sum((Decimal(r.driver_pay) for r in payouts if r.driver_pay), Decimal("0.00"))
             out["completed_payout_today"] = total

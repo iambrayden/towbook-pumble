@@ -1,58 +1,143 @@
 {% extends "base.html" %}
+{% block title %}{{ 'Offer' if r.kind == 'offer' else 'Call' }} {{ r.call_number or r.source_id }}{% endblock %}
 {% block content %}
-<h1>{{ 'Offer' if r.kind == 'offer' else 'Call' }} {{ r.call_number or r.source_id }} <span class="pill {{ r.status }}">{{ status_label(r.status, r.raw_status) }}</span></h1>
-<div class="cols">
-<div class="panel">
-<h2>Details</h2>
-<dl class="kv">
-  <dt>Towbook id</dt><dd>{{ r.source_id }}</dd>
-  <dt>Call number</dt><dd>{{ r.call_number or '—' }}</dd>
-  <dt>Normalized status</dt><dd>{{ r.status }}</dd>
-  <dt>Account</dt><dd>{{ r.account or '—' }}</dd>
-  <dt>Service</dt><dd>{{ r.service or '—' }}</dd>
-  <dt>Pickup</dt><dd>{{ r.pickup or '—' }}</dd>
-  <dt>Destination</dt><dd>{{ r.destination or '—' }}</dd>
-  <dt>Vehicle</dt><dd>{{ r.vehicle or '—' }}</dd>
-  <dt>Driver</dt><dd>{{ r.driver or '—' }}</dd>
-  <dt>Requested ETA</dt><dd>{{ (r.eta_minutes ~ ' min') if r.eta_minutes is not none else '—' }}</dd>
-  <dt>Linked</dt><dd>{{ r.linked_id or '—' }}</dd>
-  <dt>Manual call</dt><dd>{{ 'Yes' if r.is_manual else ('No' if r.is_manual is sameas false else 'Not reported') }}</dd>
-  <dt>Received</dt><dd>{{ r.received_at|lt }}</dd>
-  <dt>Expires</dt><dd>{{ r.expires_at|lt }}</dd>
-  <dt>First seen</dt><dd>{{ r.first_seen_at|lt }}</dd>
-  <dt>Last seen</dt><dd>{{ r.last_seen_at|lt }}{% if not r.listed %} <span class="pill warn">no longer listed</span>{% endif %}</dd>
-  <dt>Source</dt><dd>{{ r.source }}</dd>
-</dl>
+<div class="head">
+  <h1>{{ 'Offer' if r.kind == 'offer' else 'Call' }} {{ r.call_number or r.source_id }}</h1>
+  <span class="tag {{ r.status }}">{{ status_label(r.status, r.raw_status) }}</span>
+  <span class="sub">{{ r.account or 'No account' }} · {{ r.service or 'Service not recorded' }}</span>
+  <div class="acts"><a class="btn ghost small" href="/calls{{ '?view=offers' if r.kind == 'offer' }}">Back to list</a></div>
 </div>
-<div class="panel">
-<h2>Pay</h2>
-<dl class="kv">
-  <dt>Driver pay</dt><dd>{{ r.driver_pay|money }}</dd>
-  {% if fin %}
-  <dt>Towbook payout</dt><dd>{{ r.payout|money }}</dd>
-  <dt>Company share</dt><dd>{{ r.company_share|money }}</dd>
-  <dt>Driver rate used</dt><dd>{{ r.commission_rate|pct }}</dd>
+
+<div class="cols wide-left">
+<div>
+  <section class="panel">
+    <h2>From Towbook</h2>
+    <dl class="kv">
+      <dt>Received</dt><dd>{{ r.received_at|lt('%a %m/%d/%Y %I:%M %p') }}</dd>
+      <dt>Pickup</dt><dd>{{ r.pickup or '—' }}</dd>
+      <dt>Destination</dt><dd>{{ r.destination or '—' }}</dd>
+      <dt>Vehicle</dt><dd>{{ r.vehicle or '—' }}</dd>
+      <dt>Driver</dt><dd>{{ r.driver or '—' }}{% if m and m.driver != r.driver %} <span class="faint">(Ridgeline: {{ m.driver }})</span>{% endif %}</dd>
+      {% if r.kind == 'offer' %}<dt>ETA asked</dt><dd>{{ (r.eta_minutes ~ ' min') if r.eta_minutes is not none else '—' }}</dd>
+      <dt>Expires</dt><dd>{{ r.expires_at|lt('%m/%d %I:%M %p') }}</dd>{% endif %}
+      <dt>Towbook id</dt><dd class="id">{{ r.source_id }}</dd>
+      {% if r.linked_id %}<dt>Linked</dt><dd class="id">{{ r.linked_id }}</dd>{% endif %}
+      <dt>Manual call</dt><dd>{{ 'Yes' if r.is_manual else ('No' if r.is_manual is sameas false else 'Not reported') }}</dd>
+      <dt>First seen</dt><dd>{{ r.first_seen_at|lt('%m/%d/%Y %I:%M %p') }}{% if r.imported %} <span class="faint">(history import)</span>{% endif %}</dd>
+      <dt>Last seen</dt><dd>{{ r.last_seen_at|lt('%m/%d/%Y %I:%M %p') }}{% if not r.listed %} <span class="tag warn">no longer listed</span>{% endif %}</dd>
+    </dl>
+  </section>
+
+  <section class="panel flush">
+    <h2>Timeline</h2>
+    <div class="tablewrap"><table><tbody>
+    {% for e in events %}<tr><td class="date">{{ e.created_at|lt('%m/%d %I:%M %p') }}</td><td>{{ e.summary }}</td></tr>
+    {% else %}<tr><td class="empty">No changes recorded. Calls picked up by the first sync or a history import get entries only when they change.</td></tr>{% endfor %}
+    </tbody></table></div>
+  </section>
+
+  {% if msgs %}
+  <section class="panel flush">
+    <h2>Pumble posts</h2>
+    <div class="tablewrap"><table><tbody>
+    {% for x in msgs %}<tr><td class="id">#{{ x.channel }}</td><td><span class="pill {{ x.status }}">{{ x.status }}</span></td><td><pre style="margin:0;max-height:160px">{{ x.text }}</pre></td></tr>{% endfor %}
+    </tbody></table></div>
+  </section>
   {% endif %}
-</dl>
-{% if not r.payout and fin %}<div class="note">Towbook has not reported a payout for this record. Pay stays Pending until it does.</div>{% endif %}
+
+  {% if fin and raw %}
+  <section class="panel"><details><summary>Raw Towbook data</summary><pre>{{ raw }}</pre></details></section>
+  {% endif %}
 </div>
-</div>
-<div class="panel">
-<h2>Timeline</h2>
-<table><thead><tr><th>When</th><th>Event</th><th>Summary</th></tr></thead><tbody>
-{% for e in events %}<tr><td class="small">{{ e.created_at|lt }}</td><td><span class="pill">{{ e.event_type }}</span></td><td>{{ e.summary }}</td></tr>
-{% else %}<tr><td colspan="3" class="muted">No events. Records stored by the initial synchronization have no events until they change.</td></tr>{% endfor %}
-</tbody></table>
-</div>
-{% if msgs %}
-<div class="panel">
-<h2>Pumble posts</h2>
-<table><thead><tr><th>Channel</th><th>Status</th><th>Attempts</th><th>Text</th></tr></thead><tbody>
-{% for m in msgs %}<tr><td>#{{ m.channel }}</td><td><span class="pill {{ m.status }}">{{ m.status }}</span></td><td>{{ m.attempts }}</td><td><pre style="margin:0">{{ m.text }}</pre></td></tr>{% endfor %}
-</tbody></table>
-</div>
+
+<div>
+{% if r.kind == 'offer' %}
+  <section class="panel">
+    <h2>Pay</h2>
+    <dl class="ledger">
+      <dt>Driver pay</dt><dd>{% if r.driver_pay %}{{ r.driver_pay|money }}{% else %}<span class="pending">Pending</span>{% endif %}</dd>
+      {% if fin %}<dt>Offer amount</dt><dd>{% if r.payout %}{{ r.payout|money }}{% else %}<span class="pending">Pending</span>{% endif %}</dd>
+      <dt>Company share</dt><dd>{{ r.company_share|money if r.company_share else '' }}</dd>{% endif %}
+    </dl>
+  </section>
+{% elif not fin %}
+  <section class="panel">
+    <h2>Driver pay</h2>
+    <dl class="ledger"><dt>Driver pay</dt><dd>{% if m.driver_pay is none %}<span class="pending">Pending</span>{% else %}{{ m.driver_pay|money }}{% endif %}</dd></dl>
+  </section>
+{% else %}
+  <section class="panel">
+    <h2>Money</h2>
+    <dl class="ledger">
+      <dt>Payout{% if m.payout_source %}<span class="src">{{ 'admin override' if m.payout_source == 'override' else 'Towbook' }}</span>{% endif %}</dt>
+      <dd>{% if m.payout is none %}<span class="pending">Pending</span>{% else %}{{ m.payout|money }}{% endif %}</dd>
+      <dt>Driver pay{% if m.driver_pay_source %}<span class="src">{{ 'admin override' if m.driver_pay_source == 'override' else (m.rate|pct) ~ ' of payout' }}</span>{% endif %}</dt>
+      <dd>{% if m.driver_pay is none %}<span class="pending">Pending</span>{% else %}{{ m.driver_pay|money }}{% endif %}</dd>
+      <dt class="total">Company share</dt><dd class="total">{% if m.company_share is none %}<span class="pending">Pending</span>{% else %}{{ m.company_share|money }}{% endif %}</dd>
+    </dl>
+    <hr>
+    <dl class="ledger">
+      <dt>Invoice{% if m.invoice_number %} <span class="id">{{ m.invoice_number }}</span>{% endif %}</dt><dd><span class="tag {{ m.invoice_status }}">{{ m.invoice_label }}</span></dd>
+      {% if m.invoice_number %}
+      <dt>Invoiced</dt><dd>{{ m.invoice_amount|money if m.invoice_amount is not none else '' }}</dd>
+      <dt>Received</dt><dd>{{ m.payments|money }}</dd>
+      <dt class="total">Balance</dt><dd class="total {{ 'owed' if m.balance and m.balance > 0 }}">{{ m.balance|money if m.balance is not none else '' }}</dd>
+      {% endif %}
+    </dl>
+    <hr>
+    <dl class="ledger">
+      <dt>Driver ({{ m.driver or 'unassigned' }})</dt><dd>{% if m.finished %}<span class="tag {{ m.driver_pay_state }}">{{ pay_states[m.driver_pay_state] }}</span>{% endif %}</dd>
+      <dt>Paid to driver</dt><dd>{{ m.driver_paid|money }}</dd>
+      {% if m.driver_owed is not none %}<dt class="total">Still owed</dt><dd class="total {{ 'owed' if m.driver_owed > 0 }}">{{ m.driver_owed|money }}</dd>{% endif %}
+    </dl>
+    {% if items %}<p class="small muted" style="margin-bottom:0">{% for it, p in items %}<a href="/payouts/{{ p.id }}">Payout #{{ p.id }}</a> {{ p.paid_on.strftime('%m/%d/%Y') }} {{ it.amount|money }}{% if p.voided %} <span class="neg">void</span>{% endif %}{{ '; ' if not loop.last }}{% endfor %}</p>{% endif %}
+    {% if m.driver_owed is not none and m.driver_owed > 0 and m.driver %}<p style="margin-bottom:0"><a class="btn small" href="/driver?name={{ m.driver|urlencode }}">Pay {{ m.driver }}</a></p>{% endif %}
+  </section>
+
+  <section class="panel">
+    <h2>Payments received</h2>
+    {% if payments %}
+    <table><tbody>
+    {% for p in payments %}
+      <tr><td class="date">{{ p.received_on.strftime('%m/%d/%Y') }}</td><td>{{ p.method|upper }}{% if p.reference %} <span class="faint">{{ p.reference }}</span>{% endif %}</td><td class="num">{{ p.amount|money }}</td>
+      <td><form class="inline" method="post" action="/payments/{{ p.id }}/delete" data-confirm="Remove this payment of {{ p.amount|money }}?"><input type="hidden" name="csrf" value="{{ user.csrf }}"><button class="danger small" type="submit">Remove</button></form></td></tr>
+    {% endfor %}
+    </tbody></table>
+    {% else %}<p class="muted small">No payments recorded.</p>{% endif %}
+    <form method="post" action="/calls/{{ r.id }}/payments">
+      <input type="hidden" name="csrf" value="{{ user.csrf }}">
+      <div class="row">
+        <div><label>Amount</label><input class="money" type="text" name="amount" inputmode="decimal" value="{{ m.balance if m.balance and m.balance > 0 else '' }}" required></div>
+        <div><label>Received</label><input type="date" name="received_on" value="{{ today.isoformat() }}"></div>
+        <div><label>Method</label><select name="method">{% for x in payment_methods %}<option value="{{ x }}">{{ x|upper if x in ('ach',) else x|capitalize }}</option>{% endfor %}</select></div>
+      </div>
+      <div class="row"><div><label>Reference</label><input type="text" name="reference" placeholder="Check # or RelayFi transfer"></div><div class="fit"><button type="submit">Record payment</button></div></div>
+    </form>
+  </section>
+
+  <form class="panel" method="post" action="/calls/{{ r.id }}/books">
+    <input type="hidden" name="csrf" value="{{ user.csrf }}">
+    <h2>RelayFi invoice and adjustments</h2>
+    <div class="row">
+      <div><label>Invoice number</label><input class="code" type="text" name="invoice_number" value="{{ led.invoice_number if led and led.invoice_number else '' }}" maxlength="64"></div>
+      <div><label>Invoice date</label><input type="date" name="invoice_date" value="{{ led.invoice_date.isoformat() if led and led.invoice_date else '' }}"></div>
+    </div>
+    <div class="row">
+      <div><label>Invoice amount</label><input class="money" type="text" name="invoice_amount" inputmode="decimal" value="{{ led.invoice_amount if led and led.invoice_amount else '' }}" placeholder="{{ m.payout if m.payout is not none else '' }}"></div>
+      <div><label>Close without payment</label><select name="closed_reason">{% for k, v in closed_reasons.items() %}<option value="{{ k }}" {{ 'selected' if led and (led.closed_reason or '') == k }}>{{ v or 'No, keep open' }}</option>{% endfor %}</select></div>
+    </div>
+    {% if same_invoice %}<p class="small muted">Same invoice number on: {% for o in same_invoice %}<a href="/calls/{{ o.id }}">{{ o.call_number or o.source_id }}</a>{{ ', ' if not loop.last }}{% endfor %}</p>{% endif %}
+    <h3>Overrides</h3>
+    <p class="small faint" style="margin:0">Leave blank to use the Towbook billing note and the commission rate.</p>
+    <div class="row">
+      <div><label>Payout</label><input class="money" type="text" name="payout_override" inputmode="decimal" value="{{ led.payout_override if led and led.payout_override else '' }}" placeholder="{{ r.payout or '' }}"></div>
+      <div><label>Driver pay</label><input class="money" type="text" name="driver_pay_override" inputmode="decimal" value="{{ led.driver_pay_override if led and led.driver_pay_override else '' }}"></div>
+      <div><label>Driver</label><input type="text" name="driver_override" value="{{ led.driver_override if led and led.driver_override else '' }}" placeholder="{{ r.driver or '' }}"></div>
+    </div>
+    <label>Notes</label><textarea name="admin_notes" style="font-family:var(--body);font-size:14px;min-height:70px">{{ led.admin_notes if led and led.admin_notes else '' }}</textarea>
+    <p style="margin-bottom:0"><button type="submit">Save</button>{% if led and led.updated_by %} <span class="small faint">Last saved by {{ led.updated_by }}, {{ led.updated_at|lt('%m/%d %I:%M %p') }}</span>{% endif %}</p>
+  </form>
 {% endif %}
-{% if fin and raw %}
-<div class="panel"><h2>Raw Towbook data (admin only)</h2><pre>{{ raw }}</pre></div>
-{% endif %}
+</div>
+</div>
 {% endblock %}

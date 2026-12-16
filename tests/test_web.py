@@ -73,7 +73,7 @@ def test_viewer_cannot_see_financials_or_admin_pages(app_env):
     mock.add_offer(payout="321.00")
     sync(app, mock)
     login(client, "driver")
-    html = client.get("/calls").text
+    html = client.get("/calls?view=offers").text
     assert "$208.65" in html
     assert "$321.00" not in html and "$112.35" not in html and "Company" not in html
     assert client.get("/settings").status_code == 403
@@ -91,7 +91,7 @@ def test_admin_sees_financials(app_env):
     mock.add_offer(payout="321.00")
     sync(app, mock)
     login(client, "boss")
-    html = client.get("/calls").text
+    html = client.get("/calls?view=offers").text
     assert "$321.00" in html and "$112.35" in html
     assert "completed_payout_today" in client.get("/api/overview").json()
 
@@ -189,7 +189,7 @@ def test_history_import_from_dashboard(app_env):
         if app.state.services.history.state()["status"] == "finished":
             break
         time.sleep(0.02)
-    page = client.get("/calls?imported=only&days=3650").text
-    assert "6 results" in page and "imported" in page
+    page = client.get("/calls?imported=only&from=&to=").text
+    assert "6 matches" in page and "Imported from history" in page
     bad = client.post("/integration/history/start", data={"csrf": token, "history_start": "2026-05-02", "history_end": "2026-05-01"})
     assert "before start" in bad.text

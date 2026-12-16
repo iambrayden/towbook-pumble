@@ -1,0 +1,96 @@
+{% extends "base.html" %}
+{% block title %}Billing{% endblock %}
+{% block content %}
+<div class="head"><h1>Billing</h1><span class="sub">RelayFi invoices and payments received</span></div>
+<dl class="figs">
+  <div><dt>Waiting for an invoice</dt><dd>{{ sums.queue }}<small>{{ sums.queue_amount|money }}</small></dd></div>
+  <div><dt>Unpaid invoices</dt><dd>{{ sums.open }}<small>{{ sums.open_amount|money }} due</small></dd></div>
+  <div><dt>Paid</dt><dd>{{ sums.paid }}</dd></div>
+</dl>
+{% set aq = ('&account=' ~ (account|urlencode)) if account else '' %}
+<nav class="chips">
+  <a class="{{ 'on' if tab == 'queue' }}" href="/billing?tab=queue{{ aq }}">Needs invoice<em>{{ sums.queue }}</em></a>
+  <a class="{{ 'on' if tab == 'open' }}" href="/billing?tab=open{{ aq }}">Unpaid<em>{{ sums.open }}</em></a>
+  <a class="{{ 'on' if tab == 'paid' }}" href="/billing?tab=paid{{ aq }}">Paid</a>
+</nav>
+<form class="filters" method="get" action="/billing">
+  <input type="hidden" name="tab" value="{{ tab }}">
+  <div><label for="account">Account</label><select id="account" name="account"><option value="">All accounts</option>{% for a in accounts %}<option {{ 'selected' if account == a }}>{{ a }}</option>{% endfor %}</select></div>
+  <div style="min-width:0"><button class="ghost" type="submit">Filter</button></div>
+</form>
+
+{% if tab == 'queue' %}
+<form method="post" action="/billing/invoices">
+<input type="hidden" name="csrf" value="{{ user.csrf }}">
+<input type="hidden" name="next" value="/billing?tab=queue{{ aq }}">
+<section class="panel flush">
+<div class="tablewrap"><table>
+<thead><tr><th>Date</th><th>Call</th><th>Account</th><th>Service</th><th>Driver</th><th class="num">Payout</th><th style="width:190px">RelayFi invoice #</th></tr></thead>
+<tbody>
+{% for r, m in queue %}
+<tr>
+  <td class="date">{{ (r.received_at or r.first_seen_at)|lt('%m/%d/%y') }}</td>
+  <td class="id"><a href="/calls/{{ r.id }}">{{ r.call_number or r.source_id }}</a></td>
+  <td class="clip">{{ r.account or '—' }}</td><td class="clip">{{ r.service or '—' }}</td><td class="clip">{{ m.driver or '—' }}</td>
+  <td class="num">{% if m.payout is none %}<span class="pending">Pending</span>{% else %}{{ m.payout|money }}{% endif %}</td>
+  <td><input class="code" type="text" name="inv_{{ r.id }}" maxlength="64" aria-label="Invoice number for call {{ r.call_number or r.source_id }}"></td>
+</tr>
+{% else %}<tr><td colspan="7" class="empty">Every completed call has an invoice number.</td></tr>{% endfor %}
+</tbody></table></div>
+{% if queue %}
+<div class="row" style="padding:12px 18px;border-top:1px solid var(--rule)">
+  <div class="fit"><label>Invoice date</label><input type="date" name="invoice_date_all" value="{{ today.isoformat() }}"></div>
+  <div class="fit"><button type="submit">Save invoice numbers</button></div>
+  <div class="small faint">Only rows with an invoice number are saved. Several calls can share one invoice number.</div>
+</div>
+{% endif %}
+</section>
+</form>
+{% endif %}
+
+{% if tab == 'open' %}
+<section class="panel flush">
+<div class="tablewrap"><table>
+<thead><tr><th>Invoice</th><th>Date</th><th>Call</th><th>Account</th><th class="num">Invoiced</th><th class="num">Received</th><th class="num">Due</th><th class="num">Age</th><th>Record a payment</th></tr></thead>
+<tbody>
+{% for r, m in open_rows %}
+{% set idate = invoice_dates.get(r.id) %}
+<tr>
+  <td class="id">{{ m.invoice_number }}</td>
+  <td class="date">{{ idate.strftime('%m/%d/%y') if idate else '' }}</td>
+  <td class="id"><a href="/calls/{{ r.id }}">{{ r.call_number or r.source_id }}</a></td>
+  <td class="clip">{{ r.account or '—' }}</td>
+  <td class="num">{{ m.invoice_amount|money }}</td>
+  <td class="num">{{ m.payments|money if m.payments else '' }}</td>
+  <td class="num owed">{{ m.balance|money }}</td>
+  <td class="num">{{ ((today - idate).days ~ 'd') if idate else '' }}</td>
+  <td style="white-space:nowrap">
+    <form class="inline" method="post" action="/calls/{{ r.id }}/payments">
+      <input type="hidden" name="csrf" value="{{ user.csrf }}"><input type="hidden" name="next" value="/billing?tab=open{{ aq }}">
+      <input class="money" type="text" name="amount" value="{{ m.balance }}" style="width:96px" aria-label="Amount">
+      <select name="method" style="width:84px" aria-label="Method">{% for x in payment_methods %}<option value="{{ x }}">{{ x|upper if x == 'ach' else x|capitalize }}</option>{% endfor %}</select>
+      <input type="date" name="received_on" value="{{ today.isoformat() }}" style="width:140px" aria-label="Received on">
+      <button class="small" type="submit">Paid</button>
+    </form>
+  </td>
+</tr>
+{% else %}<tr><td colspan="9" class="empty">No unpaid invoices.</td></tr>{% endfor %}
+</tbody></table></div>
+</section>
+{% endif %}
+
+{% if tab == 'paid' %}
+<section class="panel flush">
+<div class="tablewrap"><table>
+<thead><tr><th>Invoice</th><th>Date</th><th>Call</th><th>Account</th><th class="num">Invoiced</th><th class="num">Received</th></tr></thead>
+<tbody>
+{% for r, m in paid %}
+{% set idate = invoice_dates.get(r.id) %}
+<tr><td class="id">{{ m.invoice_number }}</td><td class="date">{{ idate.strftime('%m/%d/%y') if idate else '' }}</td>
+<td class="id"><a href="/calls/{{ r.id }}">{{ r.call_number or r.source_id }}</a></td><td class="clip">{{ r.account or '—' }}</td>
+<td class="num">{{ m.invoice_amount|money }}</td><td class="num">{{ m.payments|money }}</td></tr>
+{% else %}<tr><td colspan="6" class="empty">No paid invoices yet.</td></tr>{% endfor %}
+</tbody></table></div>
+</section>
+{% endif %}
+{% endblock %}

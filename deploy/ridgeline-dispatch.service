@@ -1,5 +1,5 @@
 [Unit]
-Description=Ridgeline Dispatch (read-only Towbook monitor for Pumble)
+Description=Ridgeline Admin (Towbook monitor, Pumble posts and back office)
 After=network-online.target
 Wants=network-online.target
 

@@ -1,0 +1,31 @@
+{% extends "base.html" %}
+{% block title %}Digital offers{% endblock %}
+{% block content %}
+<div class="head"><h1>Calls</h1><span class="sub">{{ rows|length }} offer{{ '' if rows|length == 1 else 's' }}{% if rows|length >= 1000 %}, newest 1,000 shown{% endif %}</span></div>
+<nav class="chips"><a href="/calls">Calls</a><a class="on" href="/calls?view=offers">Digital offers</a></nav>
+<form class="filters" method="get" action="/calls">
+  <input type="hidden" name="view" value="offers">
+  <div class="grow"><label for="q">Search</label><input id="q" type="search" name="q" value="{{ f.q }}" placeholder="Request id, account, address, vehicle"></div>
+  <div><label for="from">From</label><input id="from" type="date" name="from" value="{{ f['from'] or '' }}"></div>
+  <div><label for="to">To</label><input id="to" type="date" name="to" value="{{ f['to'] or '' }}"></div>
+  <div><label for="status">Status</label><select id="status" name="status"><option value="">Any</option>{% for s in ['pending','accepted','awarded','not_awarded','declined','expired','cancelled','unknown'] %}<option value="{{ s }}" {{ 'selected' if f.status==s }}>{{ status_label(s, None) }}</option>{% endfor %}</select></div>
+  <div style="min-width:0"><button type="submit">Apply</button></div>
+</form>
+<section class="panel flush"><div class="tablewrap">
+<table>
+<thead><tr><th>Received</th><th>Request</th><th>Status</th><th>Account</th><th>Service</th><th>Pickup</th><th class="num">ETA asked</th><th class="num">Driver pay</th>{% if fin %}<th class="num">Offer amount</th><th class="num">Company</th>{% endif %}</tr></thead>
+<tbody>
+{% for r in rows %}
+<tr>
+  <td class="date">{{ (r.received_at or r.first_seen_at)|lt('%m/%d/%y %I:%M%p') }}</td>
+  <td class="id"><a href="/calls/{{ r.id }}">{{ r.call_number or r.source_id }}</a></td>
+  <td><span class="tag {{ r.status }}">{{ status_label(r.status, r.raw_status) }}</span></td>
+  <td class="clip">{{ r.account or '—' }}</td><td class="clip">{{ r.service or '—' }}</td><td class="clip">{{ r.pickup or '—' }}</td>
+  <td class="num">{{ (r.eta_minutes ~ ' min') if r.eta_minutes is not none else '' }}</td>
+  <td class="num">{% if r.driver_pay %}{{ r.driver_pay|money }}{% else %}<span class="pending">Pending</span>{% endif %}</td>
+  {% if fin %}<td class="num">{% if r.payout %}{{ r.payout|money }}{% else %}<span class="pending">Pending</span>{% endif %}</td><td class="num">{{ r.company_share|money if r.company_share else '' }}</td>{% endif %}
+</tr>
+{% else %}<tr><td colspan="10" class="empty">No digital offers in this range. Offers appear here whether or not Ridgeline wins them.</td></tr>{% endfor %}
+</tbody></table>
+</div></section>
+{% endblock %}

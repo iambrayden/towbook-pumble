@@ -33,7 +33,7 @@ ridgeline-dispatch = "ridgeline_dispatch.cli:main"
 include = ["ridgeline_dispatch*"]
 
 [tool.setuptools.package-data]
-ridgeline_dispatch = ["web/templates/*.html", "web/static/*", "adapters/mapping_template.json"]
+ridgeline_dispatch = ["web/templates/*.html", "web/static/*", "web/static/fonts/*", "adapters/mapping_template.json"]
 
 [tool.pytest.ini_options]
 asyncio_mode = "auto"

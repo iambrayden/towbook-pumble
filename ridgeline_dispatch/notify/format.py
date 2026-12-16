@@ -136,7 +136,7 @@ def render(event_type: str, rec: dict | None, data: dict, audience: str, tz: str
     if rec is None:
         title = data.get("title") or event_type.replace("_", " ").capitalize()
         body = clean(data.get("message", ""), 1500)
-        return f"[Ridgeline Dispatch] {clean(title, 120)}\n{body}".strip()
+        return f"[Ridgeline Admin] {clean(title, 120)}\n{body}".strip()
 
     title = TITLES.get(event_type, event_type.replace("_", " ").capitalize())
     kind = rec.get("kind")
@@ -162,7 +162,7 @@ def render(event_type: str, rec: dict | None, data: dict, audience: str, tz: str
     if data.get("previous_status") and event_type in ("call_status_changed", "offer_status_changed"):
         add("Previous status", data["previous_status"])
     if data.get("first_seen_terminal"):
-        lines.append("Note: first seen by Ridgeline Dispatch already in this state.")
+        lines.append("Note: first seen by Ridgeline Admin already in this state.")
     if event_type == "call_created" and rec.get("linked_id"):
         add("From offer", rec.get("linked_id"))
 

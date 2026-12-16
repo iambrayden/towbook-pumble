@@ -1,0 +1,75 @@
+{% extends "base.html" %}
+{% block title %}{{ driver_name or 'Unassigned' }}{% endblock %}
+{% block content %}
+<div class="head"><h1>{{ driver_name or 'Unassigned calls' }}</h1><span class="sub">Driver pay</span>
+  <div class="acts"><a class="btn ghost small" href="/calls?driver={{ (driver_name or '-')|urlencode }}&from=&to=">All calls</a><a class="btn ghost small" href="/drivers">All drivers</a></div>
+</div>
+<dl class="figs">
+  <div class="{{ 'owed' if summary.owed > 0 }}"><dt>Owed now</dt><dd>{{ summary.owed|money }}<small>{{ summary.owed_calls }} calls</small></dd></div>
+  <div><dt>Earned, tracked calls</dt><dd>{{ summary.earned|money }}</dd></div>
+  <div><dt>Paid to date</dt><dd>{{ summary.paid|money }}</dd></div>
+  <div><dt>Pay pending</dt><dd>{{ summary.pending }}<small>no payout yet</small></dd></div>
+</dl>
+
+{% if driver_name %}
+<form method="post" action="/payouts" data-confirm="Record this payout? Make sure the money has actually been sent.">
+<input type="hidden" name="csrf" value="{{ user.csrf }}"><input type="hidden" name="driver" value="{{ driver_name }}">
+<div class="cols wide-left">
+<section class="panel flush">
+  <h2>Owed calls</h2>
+  <div class="tablewrap"><table data-sum-table>
+  <thead><tr><th style="width:30px"><input type="checkbox" data-check-all checked aria-label="Select all"></th><th>Date</th><th>Call</th><th>Account</th><th class="num">Driver pay</th><th class="num">Paid</th><th class="num">Owed</th></tr></thead>
+  <tbody>
+  {% for r, m in owed %}
+  <tr>
+    <td><input type="checkbox" name="rid" value="{{ r.id }}" data-amount="{{ m.driver_owed }}" checked aria-label="Include call {{ r.call_number or r.source_id }}"></td>
+    <td class="date">{{ (r.received_at or r.first_seen_at)|lt('%m/%d/%y') }}</td>
+    <td class="id"><a href="/calls/{{ r.id }}">{{ r.call_number or r.source_id }}</a></td>
+    <td class="clip" title="{{ r.service or '' }}">{{ r.account or '—' }}</td>
+    <td class="num">{{ m.driver_pay|money }}</td>
+    <td class="num">{{ m.driver_paid|money if m.driver_paid else '' }}</td>
+    <td class="num owed">{{ m.driver_owed|money }}</td>
+  </tr>
+  {% else %}<tr><td colspan="7" class="empty">Nothing owed to {{ driver_name }} right now.</td></tr>{% endfor %}
+  </tbody></table></div>
+</section>
+<section class="panel">
+  <h2>Record a payout</h2>
+  <dl class="ledger"><dt>Selected calls</dt><dd data-sum-out>{{ summary.owed|money }}</dd></dl>
+  <div class="row">
+    <div><label>Paid on</label><input type="date" name="paid_on" value="{{ today.isoformat() }}"></div>
+    <div><label>Method</label><select name="method">{% for x in methods %}<option value="{{ x }}">{{ x|upper if x == 'ach' else x|capitalize }}</option>{% endfor %}</select></div>
+  </div>
+  <label>Reference</label><input type="text" name="reference" placeholder="Check # or transfer id">
+  <h3>Adjustments</h3>
+  <p class="small faint" style="margin:0">A bonus, fuel advance or deduction. Use a minus sign to take money off.</p>
+  {% for i in [1, 2] %}
+  <div class="row"><div style="flex:2"><input type="text" name="adj_desc_{{ i }}" placeholder="Description" aria-label="Adjustment {{ i }} description"></div><div><input class="money" type="text" name="adj_amount_{{ i }}" placeholder="0.00" inputmode="decimal" aria-label="Adjustment {{ i }} amount"></div></div>
+  {% endfor %}
+  <label>Note</label><input type="text" name="note">
+  <p style="margin-bottom:0"><button type="submit">Record payout</button></p>
+  <p class="small faint">This records money you already sent. Ridgeline Admin does not move money.</p>
+</section>
+</div>
+</form>
+{% endif %}
+
+{% if pending %}
+<section class="panel flush">
+  <h2>Waiting on a payout amount</h2>
+  <div class="tablewrap"><table><tbody>
+  {% for r, m in pending %}<tr><td class="date">{{ (r.received_at or r.first_seen_at)|lt('%m/%d/%y') }}</td><td class="id"><a href="/calls/{{ r.id }}">{{ r.call_number or r.source_id }}</a></td><td>{{ r.account or '—' }}</td><td class="pending">Towbook billing note has no amount yet</td></tr>{% endfor %}
+  </tbody></table></div>
+</section>
+{% endif %}
+
+<section class="panel flush">
+  <h2>Payouts</h2>
+  <div class="tablewrap"><table>
+  <thead><tr><th>#</th><th>Paid on</th><th>Method</th><th>Reference</th><th class="num">Total</th><th></th></tr></thead>
+  <tbody>
+  {% for p in payouts %}<tr><td class="id"><a href="/payouts/{{ p.id }}">{{ p.id }}</a></td><td class="date">{{ p.paid_on.strftime('%m/%d/%Y') }}</td><td>{{ p.method|upper if p.method == 'ach' else p.method|capitalize }}</td><td>{{ p.reference or '' }}</td><td class="num {{ 'faint' if p.voided }}">{{ p.total|money }}</td><td>{% if p.voided %}<span class="tag overpaid">void</span>{% endif %}</td></tr>
+  {% else %}<tr><td colspan="6" class="empty">No payouts recorded.</td></tr>{% endfor %}
+  </tbody></table></div>
+</section>
+{% endblock %}

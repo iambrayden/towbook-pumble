@@ -49,7 +49,7 @@ ridgeline-dispatch migrate               # apply migrations
 ridgeline-dispatch create-admin NAME [--role admin|dispatcher|viewer]
 ridgeline-dispatch reset-password NAME
 ridgeline-dispatch backup FILE           # online SQLite backup
-ridgeline-dispatch retention             # run cleanup now
+ridgeline-dispatch retention             # run cleanup now (offers and old posts only; calls are kept)
 ```
 
 For the systemd install, run these as the service user with the environment loaded:

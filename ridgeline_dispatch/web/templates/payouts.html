@@ -1,0 +1,16 @@
+{% extends "base.html" %}
+{% block title %}Payouts{% endblock %}
+{% block content %}
+<div class="head"><h1>Payouts</h1><span class="sub">{{ driver or 'All drivers' }}</span>
+  <div class="acts"><a class="btn ghost small" href="/payouts.csv">Download CSV</a><a class="btn ghost small" href="/drivers">Driver pay</a></div>
+</div>
+<section class="panel flush"><div class="tablewrap"><table>
+<thead><tr><th>#</th><th>Paid on</th><th>Driver</th><th>Method</th><th>Reference</th><th class="num">Lines</th><th class="num">Total</th><th></th></tr></thead>
+<tbody>
+{% for p in rows %}
+<tr><td class="id"><a href="/payouts/{{ p.id }}">{{ p.id }}</a></td><td class="date">{{ p.paid_on.strftime('%m/%d/%Y') }}</td>
+<td><a href="/driver?name={{ p.driver|urlencode }}">{{ p.driver }}</a></td><td>{{ p.method|upper if p.method == 'ach' else p.method|capitalize }}</td><td>{{ p.reference or '' }}</td>
+<td class="num">{{ counts[p.id] }}</td><td class="num {{ 'faint' if p.voided }}">{{ p.total|money }}</td><td>{% if p.voided %}<span class="tag overpaid">void</span>{% endif %}</td></tr>
+{% else %}<tr><td colspan="8" class="empty">No payouts recorded yet. Pay a driver from <a href="/drivers">Driver pay</a>.</td></tr>{% endfor %}
+</tbody></table></div></section>
+{% endblock %}

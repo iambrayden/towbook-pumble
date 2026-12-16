@@ -1,6 +1,8 @@
-# Ridgeline Dispatch
+# Ridgeline Admin
 
-Self-hosted, read-only monitor that watches Towbook digital dispatch offers and calls and posts them to Pumble channels through incoming webhooks. It reports offers whether or not Ridgeline wins them, calculates driver commission, and keeps a searchable history in a dark-themed admin dashboard.
+Self-hosted back office for Ridgeline. It watches Towbook digital dispatch offers and calls (read-only), posts them to Pumble channels through incoming webhooks, and keeps the books Towbook does not: RelayFi invoice numbers, payments received, driver payouts and reports. It reports offers whether or not Ridgeline wins them and calculates driver commission.
+
+Dispatching still happens in Towbook. Ridgeline Admin is where the office tracks what each call earned, whether it was billed and paid, and what each driver is owed.
 
 It never accepts, declines, bids on, modifies, assigns or cancels anything in Towbook. Those actions stay in Towbook.
 
@@ -33,6 +35,15 @@ Driver channels show only the driver's pay, or `Pending` when Towbook has not re
 
 Driver pay is 65% of the Towbook payout by default (editable under Settings). It is calculated with `Decimal` and rounded half-up to the cent; the company share is the payout minus driver pay, so the two always add up. A missing payout is stored as empty and shown as `Pending`, never `$0.00`. When the payout changes, pay is recalculated and a `Pay updated` post goes out.
 
+## Back office
+
+Admins only. See [docs/bookkeeping.md](docs/bookkeeping.md).
+
+- **Calls**: every Towbook call with filters for date, account, service, driver, invoice status and driver pay status, plus CSV export.
+- **Billing**: completed calls that still need a RelayFi invoice number (entered in bulk), unpaid invoices with one-line payment entry, and paid invoices.
+- **Driver pay**: what each driver is owed, recording a payout against selected calls (with bonus or deduction lines), payout statements and voids.
+- **Reports**: payout, company share and calls by service, by account (motor club or vendor), by driver and by month.
+
 ## Quick start
 
 On Debian 12 / Ubuntu 22.04+ (for example a Proxmox LXC container), as root:
@@ -58,6 +69,7 @@ To try it without Towbook, choose **Mock (synthetic data)** under Integration an
 ## Documentation
 
 - [Installation](docs/installation.md)
+- [Billing, driver pay and reports](docs/bookkeeping.md)
 - [Towbook integration and validation](docs/towbook-integration.md)
 - [Pumble setup](docs/pumble.md)
 - [Configuration reference](docs/configuration.md)

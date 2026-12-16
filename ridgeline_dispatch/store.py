@@ -43,6 +43,7 @@ DEFAULTS: dict[str, Any] = {
     "history_window_days": 7,
     "history_split_threshold": 100,
     "history_pause_seconds": 2.0,
+    "bookkeeping_start_date": "",
 }
 
 SECRET_KEYS = {"towbook_cookie", "towbook_username", "towbook_password"} | {f"webhook:{c}" for c in CHANNELS} | {"webhook:single"}

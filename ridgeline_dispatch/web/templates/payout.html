@@ -1,0 +1,35 @@
+{% extends "base.html" %}
+{% block title %}Payout {{ p.id }}{% endblock %}
+{% block content %}
+<div class="head"><h1>Payout {{ p.id }}</h1>{% if p.voided %}<span class="tag overpaid">void</span>{% endif %}<span class="sub">{{ p.driver }}</span>
+  <div class="acts noprint"><button class="ghost small" type="button" data-print>Print statement</button><a class="btn ghost small" href="/driver?name={{ p.driver|urlencode }}">{{ p.driver }}</a></div>
+</div>
+<section class="panel">
+  <dl class="kv">
+    <dt>Driver</dt><dd>{{ p.driver }}</dd>
+    <dt>Paid on</dt><dd>{{ p.paid_on.strftime('%A, %B %d, %Y') }}</dd>
+    <dt>Method</dt><dd>{{ p.method|upper if p.method == 'ach' else p.method|capitalize }}{% if p.reference %} · {{ p.reference }}{% endif %}</dd>
+    {% if p.note %}<dt>Note</dt><dd>{{ p.note }}</dd>{% endif %}
+    <dt>Recorded by</dt><dd>{{ p.created_by or '—' }}, {{ p.created_at|lt('%m/%d/%Y %I:%M %p') }}</dd>
+    {% if p.voided %}<dt>Voided</dt><dd class="neg">{{ p.voided_by }}, {{ p.voided_at|lt('%m/%d/%Y %I:%M %p') }}</dd>{% endif %}
+  </dl>
+</section>
+<section class="panel flush"><div class="tablewrap"><table>
+<thead><tr><th>Line</th><th>Date</th><th>Account</th><th>Service</th><th class="num">Amount</th></tr></thead>
+<tbody>
+{% for it, rec in items %}
+<tr><td>{% if rec %}<a href="/calls/{{ rec.id }}">{{ it.description }}</a>{% else %}{{ it.description }}{% endif %}</td>
+<td class="date">{{ (rec.received_at or rec.first_seen_at)|lt('%m/%d/%y') if rec else '' }}</td>
+<td>{{ rec.account if rec and rec.account else '' }}</td><td>{{ rec.service if rec and rec.service else '' }}</td>
+<td class="num {{ 'neg' if it.amount.startswith('-') }}">{{ it.amount|money }}</td></tr>
+{% endfor %}
+</tbody>
+<tfoot><tr><td colspan="4">Total</td><td class="num">{{ p.total|money }}</td></tr></tfoot>
+</table></div></section>
+{% if not p.voided %}
+<form class="noprint" method="post" action="/payouts/{{ p.id }}/void" data-confirm="Void payout {{ p.id }}? Its calls will show as owed again.">
+  <input type="hidden" name="csrf" value="{{ user.csrf }}"><button class="danger" type="submit">Void this payout</button>
+  <span class="small faint">Use this if it was recorded by mistake. It stays in the history, marked void.</span>
+</form>
+{% endif %}
+{% endblock %}

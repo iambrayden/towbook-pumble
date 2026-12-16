@@ -315,7 +315,7 @@ def run_retention(store: Store, now: datetime | None = None) -> dict:
     with store.db.session() as s:
         o = s.execute(delete(OutboxMessage).where(and_(OutboxMessage.created_at < cutoff, OutboxMessage.status.in_(["sent", "dead"])))).rowcount
         e = s.execute(delete(Event).where(and_(Event.created_at < cutoff, ~Event.id.in_(select(OutboxMessage.event_id))))).rowcount
-        r = s.execute(delete(Record).where(and_(Record.last_seen_at < cutoff, Record.listed.is_(False), Record.imported.is_(False)))).rowcount
+        r = s.execute(delete(Record).where(and_(Record.kind == "offer", Record.last_seen_at < cutoff, Record.listed.is_(False)))).rowcount
         raw = s.execute(update(Record).where(and_(Record.last_seen_at < raw_cutoff, Record.raw_json.is_not(None))).values(raw_json=None)).rowcount
         a = s.execute(delete(AuditLog).where(AuditLog.created_at < now - timedelta(days=max(days, 365)))).rowcount
     return {"outbox": o, "events": e, "records": r, "raw_cleared": raw, "audit": a}

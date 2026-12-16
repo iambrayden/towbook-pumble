@@ -1,0 +1,30 @@
+{% extends "base.html" %}
+{% block title %}Driver pay{% endblock %}
+{% block content %}
+<div class="head"><h1>Driver pay</h1><span class="sub">Owed on finished calls{% if start %} since {{ start.strftime('%m/%d/%Y') }}{% endif %}</span>
+  <div class="acts"><a class="btn ghost small" href="/payouts">All payouts</a></div>
+</div>
+<dl class="figs">
+  <div class="{{ 'owed' if total_owed > 0 }}"><dt>Owed to drivers</dt><dd>{{ total_owed|money }}</dd></div>
+  <div><dt>Drivers with money owed</dt><dd>{{ drivers|selectattr('owed_calls')|list|length }}</dd></div>
+</dl>
+{% if not start %}<div class="note">Every call ever imported counts toward what is owed. If drivers were already paid for older calls, set a bookkeeping start date in <a href="/settings">Settings</a>.</div>{% endif %}
+<section class="panel flush"><div class="tablewrap"><table>
+<thead><tr><th>Driver</th><th class="num">Calls</th><th class="num">Owed calls</th><th class="num">Owed</th><th class="num">Pay pending</th><th class="num">Paid to date</th><th>Last payout</th><th></th></tr></thead>
+<tbody>
+{% for d in drivers %}
+{% set lp = last.get(d.name) %}
+<tr>
+  <td>{% if d.name %}<a href="/driver?name={{ d.name|urlencode }}">{{ d.name }}</a>{% else %}<a href="/driver?name=">Unassigned</a>{% endif %}</td>
+  <td class="num">{{ d.calls }}</td>
+  <td class="num">{{ d.owed_calls or '' }}</td>
+  <td class="num {{ 'owed' if d.owed > 0 }}">{{ d.owed|money if d.owed else '' }}</td>
+  <td class="num">{{ d.pending or '' }}</td>
+  <td class="num">{{ d.paid|money if d.paid else '' }}</td>
+  <td class="date">{% if lp %}{{ lp[0].strftime('%m/%d/%y') }} · {{ lp[1]|money }}{% endif %}</td>
+  <td>{% if d.owed > 0 and d.name %}<a class="btn small" href="/driver?name={{ d.name|urlencode }}">Pay</a>{% endif %}</td>
+</tr>
+{% else %}<tr><td colspan="8" class="empty">No calls yet.</td></tr>{% endfor %}
+</tbody></table></div></section>
+<p class="small faint">Drivers are matched by the name Towbook reports. A driver name can be corrected on a call's page.</p>
+{% endblock %}
