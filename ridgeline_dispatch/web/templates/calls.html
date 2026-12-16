@@ -55,7 +55,7 @@
 {% for r, m in rows %}
 <tr>
   {% if fin %}<td>{% if m.driver and m.driver_owed is not none and m.driver_owed > 0 %}<input type="checkbox" form="bulkpay" name="rid" value="{{ r.id }}" data-amount="{{ m.driver_owed }}" aria-label="Paid {{ m.driver }} for call {{ r.call_number or r.source_id }}">{% endif %}</td>{% endif %}
-  <td class="date">{{ (r.received_at or r.first_seen_at)|lt('%m/%d/%y %I:%M%p') }}</td>
+  <td class="date">{% if r.received_at %}{{ r.received_at|lt('%m/%d/%y %I:%M%p') }}{% else %}<span class="pending" title="Towbook gave no call date. Re-run the history import to fill it in.">No date</span>{% endif %}</td>
   <td class="id"><a href="/calls/{{ r.id }}">{{ r.call_number or r.source_id }}</a>{% if r.imported %} <span class="faint small" title="Imported from history">h</span>{% endif %}</td>
   <td><span class="tag {{ m.status }}">{{ status_label(m.status, r.raw_status) }}</span>{% if m.status_overridden %} <span class="faint small" title="Set by an admin">*</span>{% endif %}</td>
   <td class="clip">{{ r.account or '—' }}</td>

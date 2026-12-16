@@ -84,6 +84,8 @@ def create_app(settings: Settings | None = None, db: Database | None = None, box
         migrate(db.engine)
         services.store.load_all_secrets_for_redaction()
         services.history.mark_interrupted()
+        from ..engine import backfill_call_dates
+        await asyncio.to_thread(backfill_call_dates, services.store)
         if settings.bootstrap_admin_user and settings.bootstrap_admin_password and user_count(db) == 0:
             create_user(db, settings.bootstrap_admin_user, settings.bootstrap_admin_password, "admin")
             log.info("Created bootstrap admin account %s", settings.bootstrap_admin_user)

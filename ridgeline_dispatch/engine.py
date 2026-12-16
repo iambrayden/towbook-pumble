@@ -319,3 +319,32 @@ def import_history(engine: "SyncEngine", records: list[SourceRecord], now: datet
             existing.add(rec.source_id)
             inserted += 1
     return inserted, skipped
+
+
+def backfill_call_dates(store: Store) -> int:
+    """Fills in the call date on stored calls that have none, from the Towbook data kept with them."""
+    from .adapters.mapping import FieldMapping, to_record
+    raw_mapping = store.get("towbook_mapping")
+    if not raw_mapping:
+        return 0
+    try:
+        mapping = FieldMapping.from_dict(raw_mapping)
+    except (ValueError, TypeError):
+        return 0
+    if not mapping.naive_time_zone:
+        mapping.naive_time_zone = store.get("timezone") or "America/Chicago"
+    fixed = 0
+    with store.db.session() as s:
+        rows = s.scalars(select(Record).where(and_(Record.kind == "call", Record.received_at.is_(None), Record.raw_json.is_not(None))))
+        for row in rows:
+            try:
+                item = json.loads(row.raw_json)
+            except ValueError:
+                continue
+            rec = to_record(Kind.CALL, item, mapping, row.source) if isinstance(item, dict) else None
+            if rec is not None and rec.received_at is not None:
+                row.received_at = rec.received_at
+                fixed += 1
+    if fixed:
+        log.info("Filled in the call date on %d stored calls", fixed)
+    return fixed

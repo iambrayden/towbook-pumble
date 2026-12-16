@@ -7,7 +7,7 @@ from dataclasses import dataclass, field
 from datetime import date, datetime, timezone
 from decimal import Decimal
 
-from sqlalchemy import and_, func, select
+from sqlalchemy import Integer, and_, cast, func, select
 from sqlalchemy.orm import Session
 
 from .commission import CENT, parse_money, parse_percent, split_payout
@@ -182,7 +182,7 @@ def calls_query(start_dt: datetime | None = None, end_dt: datetime | None = None
         q = q.where(when >= start_dt)
     if end_dt is not None:
         q = q.where(when < end_dt)
-    return q.order_by(when.desc())
+    return q.order_by(Record.received_at.is_(None), when.desc(), cast(Record.call_number, Integer).desc(), Record.id.desc())
 
 
 class LedgerError(ValueError):

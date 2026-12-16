@@ -448,9 +448,9 @@ def register(app: FastAPI, h: SimpleNamespace) -> None:
         if account:
             rows = [(r, m) for r, m in rows if (r.account or "") == account]
         queue = [(r, m) for r, m in rows if m.finished and m.tracked and m.invoice_status == "not_invoiced" and m.status in ledger.BILLABLE]
-        queue.sort(key=lambda x: call_date(x[0]))
+        queue.sort(key=lambda x: (x[0].received_at is not None, call_date(x[0])), reverse=True)
         open_ = [(r, m) for r, m in rows if m.balance is not None and m.balance > ZERO]
-        open_.sort(key=lambda x: call_date(x[0]))
+        open_.sort(key=lambda x: (x[0].received_at is not None, call_date(x[0])), reverse=True)
         paid = [(r, m) for r, m in rows if m.invoice_status == "paid"][:200]
         sums = {
             "queue": len(queue), "queue_amount": sum((m.payout for _, m in queue if m.payout is not None), ZERO),
@@ -546,7 +546,7 @@ def register(app: FastAPI, h: SimpleNamespace) -> None:
         if not rows and not payouts:
             raise HTTPException(404, "No calls for that driver")
         owed = [(r, m) for r, m in rows if m.driver_owed is not None and m.driver_owed > ZERO]
-        owed.sort(key=lambda x: call_date(x[0]))
+        owed.sort(key=lambda x: (x[0].received_at is not None, call_date(x[0])), reverse=True)
         pending = [(r, m) for r, m in rows if m.finished and m.tracked and m.driver_pay is None]
         recent = [(r, m) for r, m in rows if m.driver_pay_state in ("paid", "overpaid")][:50]
         summary = driver_summaries(rows).get(name) or {"owed": ZERO, "paid": ZERO, "earned": ZERO, "owed_calls": 0, "pending": 0}

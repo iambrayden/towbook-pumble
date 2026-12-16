@@ -353,3 +353,27 @@ def test_set_driver_pay_on_call_page(app_env):
     assert "Mark paid to Sam" in r.text
     r = client.post(f"/calls/{rid}/driver-pay", data={"csrf": token, "driver_pay": ""})
     assert "automatic again" in r.text and "Mark paid to Sam" not in r.text
+
+
+def test_calls_newest_first_undated_last(app_env):
+    client, app, mock, db = app_env
+    add_call(db, "old", when=datetime.now(timezone.utc) - timedelta(days=5))
+    add_call(db, "new", when=datetime.now(timezone.utc) - timedelta(days=1))
+    with db.session() as s:
+        s.add(Record(kind="call", source_id="nodate", source="t", call_number="Cnodate", status="completed", fingerprint="n",
+                     first_seen_at=datetime.now(timezone.utc), last_seen_at=datetime.now(timezone.utc)))
+    login(client, "boss")
+    html = client.get("/calls?from=&to=").text
+    assert html.index("Cnew") < html.index("Cold") < html.index("Cnodate")
+    assert "No date" in html
+
+
+def test_startup_fills_dates_from_stored_data(store, db):
+    from ridgeline_dispatch.engine import backfill_call_dates
+    store.set("towbook_mapping", {"validated": True, "call": {"fields": {"source_id": "id", "received_at": "createDate"}}})
+    with db.session() as s:
+        s.add(Record(kind="call", source_id="9", source="towbook", status="completed", fingerprint="x",
+                     raw_json='{"id": 9, "createDate": "2026-10-17T20:29:00"}'))
+    assert backfill_call_dates(store) == 1
+    with db.session() as s:
+        assert s.query(Record).one().received_at.strftime("%Y-%m-%d %H:%M") == "2026-10-18 01:29"
