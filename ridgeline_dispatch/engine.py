@@ -282,7 +282,7 @@ class SyncEngine:
 
 def import_history(engine: "SyncEngine", records: list[SourceRecord], now: datetime | None = None) -> tuple[int, int]:
     """Store past calls without events or posts. Calls Ridgeline already has are left as they are, except
-    that a missing payout or a 'See Notes' service is filled in when Towbook now has a better value."""
+    that a missing payout, call date or 'See Notes' service is filled in when Towbook now has a better value."""
     now = now or datetime.now(timezone.utc)
     rate = parse_percent(engine.store.get("driver_commission_percent") or "65")
     inserted = skipped = 0
@@ -294,7 +294,8 @@ def import_history(engine: "SyncEngine", records: list[SourceRecord], now: datet
         incomplete: dict[str, Record] = {}
         for i in range(0, len(ids), 500):
             q = select(Record).where(and_(Record.kind == "call", Record.source_id.in_(ids[i:i + 500]),
-                                          or_(Record.payout.is_(None), Record.service.is_(None), Record.service.ilike("see notes%"))))
+                                          or_(Record.payout.is_(None), Record.received_at.is_(None), Record.service.is_(None),
+                                              Record.service.ilike("see notes%"))))
             for row in s.scalars(q):
                 incomplete[row.source_id] = row
         for rec in records:
@@ -302,6 +303,8 @@ def import_history(engine: "SyncEngine", records: list[SourceRecord], now: datet
             if row is not None:
                 if row.payout is None and rec.payout is not None:
                     engine._apply_split(row, rec.payout, rate)
+                if row.received_at is None and rec.received_at is not None:
+                    row.received_at = rec.received_at
                 if rec.service and not is_placeholder_service(rec.service) and (row.service is None or is_placeholder_service(row.service)):
                     row.service = rec.service
                 skipped += 1

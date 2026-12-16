@@ -101,4 +101,6 @@ If an offer drops out of the request list without a terminal status, it is poste
 
 When the service is a placeholder such as `See Notes...`, the service is read from a `Service Needed: ...` line in the call notes (`notes` by default; set `service_notes` to another path). `Service Needed: Tire Change - Has Spare` becomes `Tire Change`.
 
-Re-running the history import fills in missing payouts and placeholder services on calls already stored. Everything else on those calls is left alone.
+Towbook call times such as `createDate` carry no timezone. They are read in the timezone from Settings (America/Chicago by default) unless the mapping sets `naive_time_zone`.
+
+Re-running the history import fills in missing payouts, call dates and placeholder services on calls already stored. Everything else on those calls is left alone.

@@ -102,3 +102,22 @@ def test_service_read_from_notes_when_placeholder(engine, db):
 def test_short_expiry_removed():
     assert scrub_text("Amount: $56.14, CCN: 4111111111111111, Exp: 1226, CCV: 376") == \
         "Amount: $56.14, CCN: [card removed], Exp: [removed], CCV: [removed]"
+
+
+def test_towbook_local_times_use_company_timezone(store):
+    from ridgeline_dispatch.workers import build_adapter
+    store.set("adapter", "towbook_session")
+    store.set_secret("towbook_cookie", "session=test")
+    store.set("towbook_mapping", {"validated": True, "call": {"fields": {"source_id": "id", "received_at": "createDate"}}})
+    adapter = build_adapter(store, {})
+    rec = to_record(Kind.CALL, {"id": 1, "createDate": "2026-10-17T20:29:00"}, adapter.mapping, "t")
+    assert rec.received_at.isoformat() == "2026-10-18T01:29:00+00:00"
+
+
+def test_import_fills_missing_call_date(engine, db):
+    mapping = FieldMapping.from_dict({"validated": True, "naive_time_zone": "America/Chicago",
+                                      "call": {"fields": {"source_id": "id", "received_at": "createDate"}}})
+    import_history(engine, [to_record(Kind.CALL, {"id": 7}, mapping, "t")])
+    import_history(engine, [to_record(Kind.CALL, {"id": 7, "createDate": "2026-10-17T20:29:00"}, mapping, "t")])
+    with db.session() as s:
+        assert s.query(Record).one().received_at.strftime("%Y-%m-%d %H:%M") == "2026-10-18 01:29"

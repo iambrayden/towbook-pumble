@@ -44,6 +44,8 @@ def build_adapter(store: Store, mock_singleton: dict) -> Adapter | None:
     if not raw_mapping:
         raise MappingError("No Towbook field mapping is configured")
     mapping = FieldMapping.from_dict(raw_mapping)
+    if not mapping.naive_time_zone:
+        mapping.naive_time_zone = store.get("timezone") or "America/Chicago"
     if kind == "towbook_session":
         from .adapters.towbook_http import TowbookSessionAdapter
 
