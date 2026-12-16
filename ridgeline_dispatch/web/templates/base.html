@@ -39,6 +39,7 @@
     <a href="/settings" class="{{ 'on' if here.startswith('/settings') }}">Settings</a>
     <a href="/integration" class="{{ 'on' if here.startswith('/integration') }}">Towbook</a>
     <a href="/users" class="{{ 'on' if here.startswith('/users') }}">Users</a>
+    <a href="/updates" class="{{ 'on' if here.startswith('/updates') }}">Updates{% if updates_waiting %}<em>{{ updates_waiting }} new</em>{% endif %}</a>
   </nav>
   {% endif %}
   <div class="who">

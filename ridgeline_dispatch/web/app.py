@@ -26,6 +26,7 @@ from ..crypto import SecretBox, derive_key
 from ..db import Database
 from ..engine import SyncEngine
 from ..logging_utils import redact
+from .updates import read_status as read_update_status
 from ..metrics import overview
 from ..migrations import migrate
 from ..models import AuditLog, Event, OutboxMessage, Record, User
@@ -189,6 +190,9 @@ def create_app(settings: Settings | None = None, db: Database | None = None, box
     def page(request: Request, name: str, user: CurrentUser | None, **ctx) -> HTMLResponse:
         flash = request.query_params.get("msg")
         error = request.query_params.get("err")
+        if user and user.role == "admin" and "updates_waiting" not in ctx:
+            st = read_update_status(settings.update_dir)
+            ctx["updates_waiting"] = len(st["pending"]) if st else 0
         return templates.TemplateResponse(request, name, {
             "user": user, "fin": bool(user and sees_financials(user.role)), "is_admin": bool(user and user.role == "admin"),
             "flash": clean(flash, 300) if flash else None, "error": clean(error, 300) if error else None,
@@ -206,8 +210,10 @@ def create_app(settings: Settings | None = None, db: Database | None = None, box
 
     from types import SimpleNamespace
     from .books import register as register_books
-    helpers = SimpleNamespace(db=db, services=services, require=require, page=page, back=back, tzname=tzname)
+    from .updates import register as register_updates
+    helpers = SimpleNamespace(db=db, services=services, require=require, page=page, back=back, tzname=tzname, settings=settings)
     register_books(app, helpers)
+    register_updates(app, helpers)
 
     @app.get("/healthz")
     async def healthz():

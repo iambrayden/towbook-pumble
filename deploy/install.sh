@@ -86,6 +86,20 @@ fi
 
 systemctl enable --now ridgeline-dispatch
 systemctl restart ridgeline-dispatch
+
+echo "Installing the dashboard update service"
+install -d -o root -g ridgeline -m 750 /var/lib/ridgeline-update
+install -m 755 "$SRC_DIR/deploy/update.sh" /usr/local/sbin/ridgeline-update.new
+mv -f /usr/local/sbin/ridgeline-update.new /usr/local/sbin/ridgeline-update
+printf 'SRC_DIR=%s\n' "$SRC_DIR" > "$CONF_DIR/update.conf"
+chmod 644 "$CONF_DIR/update.conf"
+install -m 644 "$SRC_DIR/deploy/ridgeline-update.service" /etc/systemd/system/ridgeline-update.service
+install -m 644 "$SRC_DIR/deploy/ridgeline-update.path" /etc/systemd/system/ridgeline-update.path
+systemctl daemon-reload
+systemctl enable --now ridgeline-update.path >/dev/null 2>&1 || true
+if [[ "${RIDGELINE_UPDATING:-0}" != 1 ]]; then
+  /usr/local/sbin/ridgeline-update init || true
+fi
 sleep 3
 systemctl --no-pager --lines=5 status ridgeline-dispatch || true
 

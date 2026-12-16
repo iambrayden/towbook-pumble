@@ -66,6 +66,18 @@ The dashboard listens on `127.0.0.1:8080` only. Reach it through an SSH tunnel, 
 
 To try it without Towbook, choose **Mock (synthetic data)** under Integration and use the scenario buttons.
 
+## Updating
+
+After the first install, admins can update from **Setup > Updates** in the dashboard: **Check for updates** lists the new commits on GitHub, and **Install update** runs `git pull --ff-only` and `./deploy/install.sh` in the folder you installed from.
+
+The dashboard never runs those commands itself. It runs as the unprivileged `ridgeline` user and only writes a one-word request file (`check` or `update`) to `/var/lib/ridgeline-dispatch/update-request`. A root systemd unit, `ridgeline-update.path`, sees the file and starts `ridgeline-update.service`. That service runs the fixed script `/usr/local/sbin/ridgeline-update` (from `deploy/update.sh`) and writes its status and log to `/var/lib/ridgeline-update/`, which the dashboard reads. The source folder comes from `/etc/ridgeline-dispatch/update.conf`, written by the installer.
+
+The installer sets this up, so run it by hand once after pulling this version. If an update fails, the Updates page shows the log, and you can still update over SSH as before:
+
+```bash
+cd /root/ridgeline-dispatch && git pull && ./deploy/install.sh
+```
+
 ## Documentation
 
 - [Installation](docs/installation.md)

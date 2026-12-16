@@ -12,6 +12,7 @@ class Settings(BaseSettings):
     data_dir: Path = Path("/var/lib/ridgeline-dispatch")
     database_url: str = ""
     secret_key_file: Path | None = None
+    update_dir: Path = Path("/var/lib/ridgeline-update")
     bind_host: str = "127.0.0.1"
     bind_port: int = 8080
     timezone: str = "America/Chicago"

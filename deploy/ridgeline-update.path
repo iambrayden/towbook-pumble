@@ -1,0 +1,9 @@
+[Unit]
+Description=Watch for Ridgeline Admin update requests from the dashboard
+
+[Path]
+PathExists=/var/lib/ridgeline-dispatch/update-request
+Unit=ridgeline-update.service
+
+[Install]
+WantedBy=multi-user.target

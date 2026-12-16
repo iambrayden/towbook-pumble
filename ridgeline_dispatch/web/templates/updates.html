@@ -1,0 +1,63 @@
+{% extends "base.html" %}
+{% block title %}Updates{% endblock %}
+{% block content %}
+{% if running %}<div data-autorefresh="5"></div>{% endif %}
+<div class="head"><h1>Updates</h1><span class="sub">Pull the latest version from GitHub and reinstall</span></div>
+
+{% if not installed %}
+<div class="panel">
+  <h2>Set up dashboard updates</h2>
+  <p>The update service isn't installed on this server yet. Run the installer by hand once, then this page can install future updates:</p>
+  <pre>cd /root/ridgeline-dispatch && git pull && ./deploy/install.sh</pre>
+</div>
+{% else %}
+<div class="cols wide-left">
+<section class="panel">
+  <h2>This server</h2>
+  {% if status %}
+  <dl class="kv">
+    <dt>Running version</dt><dd><code>{{ status.commit or '?' }}</code>{% if status.subject %} {{ status.subject }}{% endif %}</dd>
+    {% if status.committed %}<dt>Made on</dt><dd>{{ status.committed|lt('%m/%d/%Y %I:%M %p') }}</dd>{% endif %}
+    <dt>Last checked</dt><dd>{{ status.checked_at|lt('%m/%d/%Y %I:%M %p') if status.checked_at else 'Never' }}</dd>
+    <dt>Last updated</dt><dd>{{ status.updated_at|lt('%m/%d/%Y %I:%M %p') if status.updated_at else 'Not from the dashboard yet' }}</dd>
+    <dt>Status</dt><dd>
+      {% if waiting %}<span class="tag pending">Waiting for the update service</span>
+      {% elif status.state == 'checking' %}<span class="tag waiting">Checking GitHub</span>
+      {% elif status.state == 'updating' %}<span class="tag owed">Installing</span>
+      {% elif status.state == 'failed' %}<span class="tag overpaid">Failed</span>
+      {% elif status.state == 'stale' %}<span class="tag overpaid">No answer for 40 minutes</span>
+      {% elif status.pending %}<span class="tag owed">{{ status.pending|length }} update{{ '' if status.pending|length == 1 else 's' }} available</span>
+      {% else %}<span class="tag paid">Up to date</span>{% endif %}
+      {% if status.message and not waiting %}<div class="small muted" style="margin-top:4px">{{ status.message }}</div>{% endif %}
+    </dd>
+  </dl>
+  {% else %}
+  <p class="muted">No status yet. Check for updates to fill this in.</p>
+  {% endif %}
+  {% if no_service %}<div class="note warn">The update service hasn't picked up the request after 2 minutes. On the server, run <code>systemctl status ridgeline-update.path</code>, or run the installer by hand once.</div>{% endif %}
+  <div class="row" style="margin-top:14px">
+    <form class="fit" method="post" action="/updates/check"><input type="hidden" name="csrf" value="{{ user.csrf }}"><button class="ghost" type="submit" {{ 'disabled' if running }}>Check for updates</button></form>
+    {% if status and status.pending %}
+    <form class="fit" method="post" action="/updates/install" data-confirm="Install {{ status.pending|length }} update{{ '' if status.pending|length == 1 else 's' }} now? The dashboard and Towbook monitoring restart for about a minute."><input type="hidden" name="csrf" value="{{ user.csrf }}"><button type="submit" {{ 'disabled' if running }}>Install update</button></form>
+    {% endif %}
+  </div>
+</section>
+<section class="panel">
+  <h2>What's new</h2>
+  {% if status and status.pending %}
+  <ul class="changes">
+    {% for c in status.pending %}<li><span>{{ c.subject }}</span><small class="faint"><code>{{ c.commit }}</code>{% if c.date %} · {{ c.date|lt('%m/%d/%y') }}{% endif %}</small></li>{% endfor %}
+  </ul>
+  {% else %}
+  <p class="muted" style="margin:0">Nothing new on GitHub since the last check.</p>
+  {% endif %}
+</section>
+</div>
+{% if log %}
+<section class="panel">
+  <h2>Last run</h2>
+  <pre>{{ log }}</pre>
+</section>
+{% endif %}
+{% endif %}
+{% endblock %}

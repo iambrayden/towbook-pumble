@@ -261,3 +261,7 @@ td.barcell{width:24%;padding-top:8px}
   a{color:#111}
 }
 @media (prefers-reduced-motion:reduce){*{transition:none!important}}
+.changes{list-style:none;margin:0;padding:0}
+.changes li{display:flex;flex-direction:column;gap:1px;padding:7px 0;border-bottom:1px solid var(--rule)}
+.changes li:last-child{border-bottom:0}
+button[disabled]{opacity:.5;cursor:not-allowed}
