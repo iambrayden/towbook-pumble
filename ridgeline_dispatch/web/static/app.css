@@ -120,6 +120,14 @@ button.small,.btn.small{padding:3px 9px;font-size:13px}
 .filters>div{min-width:120px}
 .filters .grow{flex:1 1 220px}
 .filters label{margin:0 0 3px;font-size:12.5px}
+.filterbar{margin-bottom:14px}
+.fb-main{display:flex;flex-wrap:wrap;gap:8px;align-items:center}
+.fb-main>select{width:auto;min-width:150px;max-width:240px}
+.fb-search{flex:1 1 280px;width:auto!important}
+.fb-dates{display:flex;align-items:center;gap:6px}
+.fb-dates input{width:150px}
+.fb-more{margin-top:8px}
+.fb-more>summary{color:var(--muted);margin-bottom:8px;list-style-position:inside}
 .chips{display:flex;gap:2px;flex-wrap:wrap;margin-bottom:12px;border-bottom:1px solid var(--rule)}
 .chips a{padding:6px 12px;color:var(--muted);font-weight:500;border-bottom:2px solid transparent;margin-bottom:-1px}
 .chips a:hover{color:var(--text);text-decoration:none}

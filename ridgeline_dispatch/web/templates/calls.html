@@ -5,20 +5,28 @@
   {% if fin %}<div class="acts"><a class="btn ghost small" href="/calls.csv?{{ qs }}">Download CSV</a></div>{% endif %}
 </div>
 <nav class="chips"><a class="on" href="/calls">Calls</a><a href="/calls?view=offers">Digital offers</a></nav>
-<form class="filters" method="get" action="/calls">
-  <div class="grow"><label for="q">Search</label><input id="q" type="search" name="q" value="{{ f.q }}" placeholder="Call #, invoice #, account, address, vehicle"></div>
-  <div><label for="from">From</label><input id="from" type="date" name="from" value="{{ f['from'] or '' }}"></div>
-  <div><label for="to">To</label><input id="to" type="date" name="to" value="{{ f['to'] or '' }}"></div>
-  <div><label for="status">Status</label><select id="status" name="status"><option value="">Any</option>{% for s in opts.statuses %}<option value="{{ s }}" {{ 'selected' if f.status==s }}>{{ status_label(s, None) }}</option>{% endfor %}</select></div>
-  <div><label for="account">Account</label><select id="account" name="account"><option value="">All accounts</option>{% for a in opts.accounts %}<option {{ 'selected' if f.account==a }}>{{ a }}</option>{% endfor %}</select></div>
-  <div><label for="service">Service</label><select id="service" name="service"><option value="">All services</option>{% for a in opts.services %}<option {{ 'selected' if f.service==a }}>{{ a }}</option>{% endfor %}</select></div>
-  <div><label for="driver">Driver</label><select id="driver" name="driver"><option value="">All drivers</option><option value="-" {{ 'selected' if f.driver=='-' }}>Unassigned</option>{% for a in opts.drivers %}<option {{ 'selected' if f.driver==a }}>{{ a }}</option>{% endfor %}</select></div>
-  {% if fin %}
-  <div><label for="inv">Invoice</label><select id="inv" name="inv"><option value="">Any</option><option value="needs" {{ 'selected' if f.inv=='needs' }}>Needs invoice</option>{% for k, v in inv_labels.items() %}<option value="{{ k }}" {{ 'selected' if f.inv==k }}>{{ v }}</option>{% endfor %}</select></div>
-  <div><label for="pay">Driver pay</label><select id="pay" name="pay"><option value="">Any</option>{% for k, v in pay_states.items() %}<option value="{{ k }}" {{ 'selected' if f.pay==k }}>{{ v }}</option>{% endfor %}</select></div>
-  {% endif %}
-  <div><label for="imported">Source</label><select id="imported" name="imported"><option value="">Live and imported</option><option value="hide" {{ 'selected' if f.imported=='hide' }}>Live only</option><option value="only" {{ 'selected' if f.imported=='only' }}>Imported only</option></select></div>
-  <div style="min-width:0"><button type="submit">Apply</button> <a class="small" href="/calls?from=&to=">All dates</a></div>
+{% set more_on = (1 if f.account else 0) + (1 if f.service else 0) + (1 if f.inv else 0) + (1 if f.pay else 0) + (1 if f.imported else 0) %}
+<form class="filterbar" method="get" action="/calls">
+  <div class="fb-main">
+    <input class="fb-search" type="search" name="q" value="{{ f.q }}" placeholder="Search call #, invoice #, account, address, vehicle" aria-label="Search">
+    <div class="fb-dates"><input type="date" name="from" value="{{ f['from'] or '' }}" aria-label="From"><span class="faint">to</span><input type="date" name="to" value="{{ f['to'] or '' }}" aria-label="To"></div>
+    <select name="status" aria-label="Status"><option value="">Any status</option>{% for s in opts.statuses %}<option value="{{ s }}" {{ 'selected' if f.status==s }}>{{ status_label(s, None) }}</option>{% endfor %}</select>
+    <select name="driver" aria-label="Driver"><option value="">All drivers</option><option value="-" {{ 'selected' if f.driver=='-' }}>Unassigned</option>{% for a in opts.drivers %}<option {{ 'selected' if f.driver==a }}>{{ a }}</option>{% endfor %}</select>
+    <button type="submit">Apply</button>
+    <a class="small" href="/calls?from=&to=">Clear</a>
+  </div>
+  <details class="fb-more" {{ 'open' if more_on }}>
+    <summary class="small">More filters{% if more_on %} ({{ more_on }}){% endif %}</summary>
+    <div class="fb-main">
+      <select name="account" aria-label="Account"><option value="">All accounts</option>{% for a in opts.accounts %}<option {{ 'selected' if f.account==a }}>{{ a }}</option>{% endfor %}</select>
+      <select name="service" aria-label="Service"><option value="">All services</option>{% for a in opts.services %}<option {{ 'selected' if f.service==a }}>{{ a }}</option>{% endfor %}</select>
+      {% if fin %}
+      <select name="inv" aria-label="Invoice"><option value="">Any invoice status</option><option value="needs" {{ 'selected' if f.inv=='needs' }}>Needs invoice</option>{% for k, v in inv_labels.items() %}<option value="{{ k }}" {{ 'selected' if f.inv==k }}>{{ v }}</option>{% endfor %}</select>
+      <select name="pay" aria-label="Driver pay"><option value="">Any driver pay</option>{% for k, v in pay_states.items() %}<option value="{{ k }}" {{ 'selected' if f.pay==k }}>{{ v }}</option>{% endfor %}</select>
+      {% endif %}
+      <select name="imported" aria-label="Source"><option value="">Live and imported</option><option value="hide" {{ 'selected' if f.imported=='hide' }}>Live only</option><option value="only" {{ 'selected' if f.imported=='only' }}>Imported only</option></select>
+    </div>
+  </details>
 </form>
 
 {% if fin and totals %}
@@ -30,20 +38,10 @@
 </dl>
 {% endif %}
 
-{% if fin %}
-<form id="bulkpay" class="row" method="post" action="/calls/driver-paid" style="margin-bottom:10px">
-  <input type="hidden" name="csrf" value="{{ user.csrf }}"><input type="hidden" name="next" value="/calls?{{ qs }}&page_no={{ page_no }}">
-  <div class="fit small muted" style="align-self:center">Tick calls, then</div>
-  <div class="fit"><button type="submit">Mark paid to driver</button></div>
-  <div class="fit"><input type="date" name="paid_on" value="{{ today.isoformat() }}" aria-label="Paid on"></div>
-  <div class="fit"><select name="method" aria-label="Method">{% for x in payout_methods %}<option value="{{ x }}">{{ x|upper if x == 'ach' else x|capitalize }}</option>{% endfor %}</select></div>
-</form>
-{% endif %}
 <section class="panel flush">
 <div class="tablewrap">
-<table data-sum-table>
+<table>
 <thead><tr>
-  {% if fin %}<th style="width:30px"><input type="checkbox" data-check-all aria-label="Select all owed calls"></th>{% endif %}
   <th>Date</th><th>Call</th><th>Status</th><th>Account</th><th>Service</th>
   {% if not fin %}<th>Pickup</th>{% endif %}
   <th>Driver</th>
@@ -54,7 +52,6 @@
 <tbody>
 {% for r, m in rows %}
 <tr>
-  {% if fin %}<td>{% if m.driver and m.driver_owed is not none and m.driver_owed > 0 %}<input type="checkbox" form="bulkpay" name="rid" value="{{ r.id }}" data-amount="{{ m.driver_owed }}" aria-label="Paid {{ m.driver }} for call {{ r.call_number or r.source_id }}">{% endif %}</td>{% endif %}
   <td class="date">{% if r.received_at %}{{ r.received_at|lt('%m/%d/%y %I:%M%p') }}{% else %}<span class="pending" title="Towbook gave no call date. Re-run the history import to fill it in.">No date</span>{% endif %}</td>
   <td class="id"><a href="/calls/{{ r.id }}">{{ r.call_number or r.source_id }}</a>{% if r.imported %} <span class="faint small" title="Imported from history">h</span>{% endif %}</td>
   <td><span class="tag {{ m.status }}">{{ status_label(m.status, r.raw_status) }}</span>{% if m.status_overridden %} <span class="faint small" title="Set by an admin">*</span>{% endif %}</td>
@@ -70,7 +67,7 @@
   <td>{% if m.finished %}<span class="tag {{ m.driver_pay_state }}">{{ pay_states[m.driver_pay_state] }}</span>{% endif %}</td>
   {% endif %}
 </tr>
-{% else %}<tr><td colspan="13" class="empty">No calls match these filters. Try a wider date range or <a href="/calls?from=&to=">all dates</a>.</td></tr>{% endfor %}
+{% else %}<tr><td colspan="12" class="empty">No calls match these filters. Try a wider date range or <a href="/calls?from=&to=">all dates</a>.</td></tr>{% endfor %}
 </tbody></table>
 </div>
 {% if pages > 1 %}

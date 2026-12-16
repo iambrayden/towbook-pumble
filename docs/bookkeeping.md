@@ -32,7 +32,6 @@ Close without payment (written off, no charge, paid outside Ridgeline), invoice 
 
 - To change what one call pays the driver, enter it under **Driver pay for this call** on the call page. Leave it blank and press Set to go back to the automatic amount.
 - On a call page, press **Mark paid to <driver>**. **Undo driver payment** reverses it.
-- On the **Calls** list, tick the calls you paid and press **Mark paid to driver**. One payout is recorded per driver.
 - On a driver's page, owed calls are ticked already; press **Mark selected paid**. Reference numbers and bonus or deduction lines are optional, under the details link.
 
 A call cannot be paid twice. If Towbook later raises the payout, the difference shows as owed again. A payout covering several calls is undone from its payout page.
