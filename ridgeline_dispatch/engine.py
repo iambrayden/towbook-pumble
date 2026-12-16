@@ -15,7 +15,7 @@ from sqlalchemy.orm import Session
 from .adapters.base import CALL_TERMINAL, OFFER_TERMINAL, CallStatus, Kind, OfferStatus, Snapshot, SourceRecord
 from .commission import parse_percent, split_payout
 from .models import Event, OutboxMessage, Record
-from .notify.format import render, targets_for
+from .notify.format import render, status_label, targets_for
 from .store import Store
 
 log = logging.getLogger(__name__)
@@ -157,7 +157,7 @@ class SyncEngine:
                     row.last_changed_at = now
                     if baseline_done and kind == "offer" and row.status not in OFFER_TERMINAL_VALUES:
                         row.revision += 1
-                        self._emit_row(s, "offer_unlisted", row, {"previous_status": row.raw_status or row.status}, settings, result)
+                        self._emit_row(s, "offer_unlisted", row, {"previous_status": status_label(row.status, row.raw_status)}, settings, result)
 
             if not baseline_done:
                 offers = len(snap.offers)
@@ -266,7 +266,7 @@ class SyncEngine:
                     event_type = "call_cancelled"
                 else:
                     event_type = "call_status_changed"
-            self._emit_row(s, event_type, row, {"previous_status": old_raw or old_status}, settings, result)
+            self._emit_row(s, event_type, row, {"previous_status": status_label(old_status, old_raw)}, settings, result)
 
         if rec.kind == Kind.CALL and rec.driver and rec.driver != old_driver:
             row.revision += 1

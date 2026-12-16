@@ -19,7 +19,7 @@
   <td class="small" style="white-space:nowrap">{{ (r.received_at or r.first_seen_at)|lt('%m/%d/%y %I:%M %p') }}</td>
   <td>{{ r.kind }}{% if r.is_manual %} <span class="pill info">manual</span>{% endif %}{% if r.imported %} <span class="pill">imported</span>{% elif r.baseline %} <span class="pill">initial sync</span>{% endif %}</td>
   <td><a href="/calls/{{ r.id }}">{{ r.call_number or r.source_id }}</a></td>
-  <td><span class="pill {{ r.status }}">{{ r.raw_status or r.status }}</span></td>
+  <td><span class="pill {{ r.status }}">{{ status_label(r.status, r.raw_status) }}</span></td>
   <td>{{ r.account or '—' }}</td><td>{{ r.service or '—' }}</td><td>{{ r.pickup or '—' }}</td><td>{{ r.driver or '—' }}</td>
   <td class="num">{{ r.driver_pay|money }}</td>
   {% if fin %}<td class="num">{{ r.payout|money }}</td><td class="num">{{ r.company_share|money }}</td>{% endif %}

@@ -29,7 +29,7 @@ from ..logging_utils import redact
 from ..metrics import overview
 from ..migrations import migrate
 from ..models import AuditLog, Event, OutboxMessage, Record, User
-from ..notify.format import clean
+from ..notify.format import clean, status_label
 from ..notify.pumble import PumbleClient, validate_webhook_url
 from ..security import (
     ROLES, SESSION_COOKIE, SESSION_MAX_AGE, LoginThrottle, SessionSigner, authenticate, can, create_user,
@@ -130,6 +130,7 @@ def create_app(settings: Settings | None = None, db: Database | None = None, box
     templates.env.filters["money"] = fmt_money
     templates.env.filters["pct"] = fmt_percent
     templates.env.globals["version"] = __version__
+    templates.env.globals["status_label"] = status_label
 
     @app.middleware("http")
     async def security_headers(request: Request, call_next):

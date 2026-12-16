@@ -227,3 +227,19 @@ async def test_probe_reports_attribute_ids_and_billing_note_counts():
     assert ids == {"12": 4, "47": 3}
     assert board["payout_text_check"] == {"field_missing": 1, "no_amount": 1, "one_amount": 1, "several_amounts": 1}
     assert "$85" not in json.dumps(report)
+
+
+def test_template_fields_join_existing_parts():
+    m = FieldMapping.from_dict({"call": {"fields": {"source_id": ["id"],
+        "vehicle": ["fmt:{assets.0.year} {assets.0.make} {assets.0.model}"],
+        "driver": ["assets.0.driver.name", "assets.0.drivers.0.driver.name"]}}})
+    rec = to_record(Kind.CALL, {"id": 1, "assets": [{"year": 2018, "make": "Ford", "model": "", "drivers": [{"driver": {"name": "Sam"}}]}]}, m, "t")
+    assert rec.vehicle == "2018 Ford" and rec.driver == "Sam"
+    assert to_record(Kind.CALL, {"id": 2, "assets": []}, m, "t").vehicle is None
+
+
+def test_status_labels():
+    from ridgeline_dispatch.notify.format import status_label
+    assert status_label("completed", "5") == "Completed"
+    assert status_label("unknown", "3") == "Towbook status 3 (not mapped yet)"
+    assert status_label("unknown", "Hold") == "Hold"

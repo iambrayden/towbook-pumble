@@ -62,6 +62,22 @@ TITLES = {
     "payout_changed": "Pay updated",
 }
 
+STATUS_LABELS = {
+    "pending": "Waiting for response", "accepted": "Accepted, awaiting award", "awarded": "Awarded",
+    "not_awarded": "Not awarded", "declined": "Declined", "expired": "Expired", "waiting": "Waiting",
+    "dispatched": "Dispatched", "enroute": "En route", "on_scene": "On scene", "towing": "Towing",
+    "destination": "At destination", "completed": "Completed", "cancelled": "Cancelled",
+}
+
+
+def status_label(status: str | None, raw: str | None) -> str:
+    if status and status != "unknown" and status in STATUS_LABELS:
+        return STATUS_LABELS[status]
+    if raw:
+        return f"Towbook status {raw} (not mapped yet)" if str(raw).isdigit() else str(raw)
+    return "Unknown"
+
+
 _MENTION = re.compile(r"@(channel|here|everyone|all)\b", re.I)
 
 
@@ -140,8 +156,7 @@ def render(event_type: str, rec: dict | None, data: dict, audience: str, tz: str
     if rec.get("eta_minutes") is not None:
         add("Requested ETA", f"{rec['eta_minutes']} min")
     add("Driver", rec.get("driver"))
-    status_text = rec.get("raw_status") or rec.get("status")
-    add("Status", status_text)
+    add("Status", status_label(rec.get("status"), rec.get("raw_status")))
     if kind == "offer" and rec.get("expires_at") is not None and event_type == "offer_received":
         lines.append(f"Expires: {local_time(rec['expires_at'], tz)}")
     if data.get("previous_status") and event_type in ("call_status_changed", "offer_status_changed"):

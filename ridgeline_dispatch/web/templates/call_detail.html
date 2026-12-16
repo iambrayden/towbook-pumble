@@ -1,6 +1,6 @@
 {% extends "base.html" %}
 {% block content %}
-<h1>{{ 'Offer' if r.kind == 'offer' else 'Call' }} {{ r.call_number or r.source_id }} <span class="pill {{ r.status }}">{{ r.raw_status or r.status }}</span></h1>
+<h1>{{ 'Offer' if r.kind == 'offer' else 'Call' }} {{ r.call_number or r.source_id }} <span class="pill {{ r.status }}">{{ status_label(r.status, r.raw_status) }}</span></h1>
 <div class="cols">
 <div class="panel">
 <h2>Details</h2>

@@ -174,21 +174,31 @@ class TowbookSessionAdapter(Adapter):
                     entry["error"] = str(exc)
                 results.append(entry)
         today = date.today()
-        entry = {"endpoint": "/api/calls/search", "kind": "history search (yesterday and today)",
-                 "date_format": self.history_date_format}
-        try:
-            data = await self._get(self._search_path(today - timedelta(days=1), today))
-            items = as_list(data, self.mapping.call.list_keys)
-            entry["ok"] = True
-            entry["items"] = len(items) if items is not None else None
-            entry["shape"] = describe_shape(data, max_depth=3)
-            if items:
-                entry["received_at_parsed"] = sum(
-                    1 for it in items if (rec := to_record(Kind.CALL, it, self.mapping, self.name)) and rec.received_at)
-        except Exception as exc:
-            entry["ok"] = False
-            entry["error"] = str(exc)
-        results.append(entry)
+        formats = [self.history_date_format] + [f for f in ("%m/%d/%Y", "%Y-%m-%d") if f != self.history_date_format]
+        for fmt in formats:
+            entry = {"endpoint": "/api/calls/search", "kind": "history search (last 30 days)", "date_format": fmt,
+                     "configured": fmt == self.history_date_format}
+            try:
+                saved, self.history_date_format = self.history_date_format, fmt
+                try:
+                    data = await self._get(self._search_path(today - timedelta(days=30), today))
+                finally:
+                    self.history_date_format = saved
+                items = as_list(data, self.mapping.call.list_keys)
+                entry["ok"] = True
+                entry["items"] = len(items) if items is not None else None
+                if items:
+                    entry["status_samples"] = status_samples(
+                        items, self.mapping.call.fields.get("status", []),
+                        self.mapping.call.fields.get("call_number", []) + self.mapping.call.fields.get("source_id", []))
+                    entry["received_at_parsed"] = sum(
+                        1 for it in items if (rec := to_record(Kind.CALL, it, self.mapping, self.name)) and rec.received_at)
+                else:
+                    entry["shape"] = describe_shape(data, max_depth=2)
+            except Exception as exc:
+                entry["ok"] = False
+                entry["error"] = str(exc)
+            results.append(entry)
         configured = {p.split("?")[0] for p in self.offer_paths + self.call_paths}
         for path in CANDIDATE_PATHS:
             if path in configured:

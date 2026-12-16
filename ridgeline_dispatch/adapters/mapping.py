@@ -127,9 +127,28 @@ def payout_from_text(text: Any):
     return amounts[0] if len(amounts) == 1 else None
 
 
+_TEMPLATE_PART = re.compile(r"\{([^{}]+)\}")
+
+
+def render_template(obj: Any, template: str) -> str | None:
+    """'fmt:{a.year} {a.make}' joins the parts that exist; None when none of them do."""
+    found = False
+
+    def sub(m):
+        nonlocal found
+        val = dig(obj, m.group(1).strip())
+        if val is None or val == "" or isinstance(val, (dict, list)):
+            return ""
+        found = True
+        return str(val)
+
+    text = re.sub(r"\s{2,}", " ", _TEMPLATE_PART.sub(sub, template)).strip()
+    return text if found and text else None
+
+
 def first(obj: Any, paths: list[str]) -> Any:
     for p in paths:
-        val = dig(obj, p)
+        val = render_template(obj, p[4:]) if p.startswith("fmt:") else dig(obj, p)
         if val is not None and val != "":
             return val
     return None
