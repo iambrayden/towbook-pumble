@@ -1,0 +1,10 @@
+{% extends "base.html" %}
+{% block content %}
+<h1>Your account</h1>
+<form class="panel" method="post" action="/account" style="max-width:420px">
+  <input type="hidden" name="csrf" value="{{ user.csrf }}">
+  <label>Current password</label><input type="password" name="current_password" required>
+  <label>New password (12+ characters)</label><input type="password" name="new_password" required autocomplete="new-password">
+  <p><button type="submit">Change password</button></p>
+</form>
+{% endblock %}

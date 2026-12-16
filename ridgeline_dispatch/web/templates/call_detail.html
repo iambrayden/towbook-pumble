@@ -1,0 +1,58 @@
+{% extends "base.html" %}
+{% block content %}
+<h1>{{ 'Offer' if r.kind == 'offer' else 'Call' }} {{ r.call_number or r.source_id }} <span class="pill {{ r.status }}">{{ r.raw_status or r.status }}</span></h1>
+<div class="cols">
+<div class="panel">
+<h2>Details</h2>
+<dl class="kv">
+  <dt>Towbook id</dt><dd>{{ r.source_id }}</dd>
+  <dt>Call number</dt><dd>{{ r.call_number or '—' }}</dd>
+  <dt>Normalized status</dt><dd>{{ r.status }}</dd>
+  <dt>Account</dt><dd>{{ r.account or '—' }}</dd>
+  <dt>Service</dt><dd>{{ r.service or '—' }}</dd>
+  <dt>Pickup</dt><dd>{{ r.pickup or '—' }}</dd>
+  <dt>Destination</dt><dd>{{ r.destination or '—' }}</dd>
+  <dt>Vehicle</dt><dd>{{ r.vehicle or '—' }}</dd>
+  <dt>Driver</dt><dd>{{ r.driver or '—' }}</dd>
+  <dt>Requested ETA</dt><dd>{{ (r.eta_minutes ~ ' min') if r.eta_minutes is not none else '—' }}</dd>
+  <dt>Linked</dt><dd>{{ r.linked_id or '—' }}</dd>
+  <dt>Manual call</dt><dd>{{ 'Yes' if r.is_manual else ('No' if r.is_manual is sameas false else 'Not reported') }}</dd>
+  <dt>Received</dt><dd>{{ r.received_at|lt }}</dd>
+  <dt>Expires</dt><dd>{{ r.expires_at|lt }}</dd>
+  <dt>First seen</dt><dd>{{ r.first_seen_at|lt }}</dd>
+  <dt>Last seen</dt><dd>{{ r.last_seen_at|lt }}{% if not r.listed %} <span class="pill warn">no longer listed</span>{% endif %}</dd>
+  <dt>Source</dt><dd>{{ r.source }}</dd>
+</dl>
+</div>
+<div class="panel">
+<h2>Pay</h2>
+<dl class="kv">
+  <dt>Driver pay</dt><dd>{{ r.driver_pay|money }}</dd>
+  {% if fin %}
+  <dt>Towbook payout</dt><dd>{{ r.payout|money }}</dd>
+  <dt>Company share</dt><dd>{{ r.company_share|money }}</dd>
+  <dt>Driver rate used</dt><dd>{{ r.commission_rate|pct }}</dd>
+  {% endif %}
+</dl>
+{% if not r.payout and fin %}<div class="note">Towbook has not reported a payout for this record. Pay stays Pending until it does.</div>{% endif %}
+</div>
+</div>
+<div class="panel">
+<h2>Timeline</h2>
+<table><thead><tr><th>When</th><th>Event</th><th>Summary</th></tr></thead><tbody>
+{% for e in events %}<tr><td class="small">{{ e.created_at|lt }}</td><td><span class="pill">{{ e.event_type }}</span></td><td>{{ e.summary }}</td></tr>
+{% else %}<tr><td colspan="3" class="muted">No events. Records stored by the initial synchronization have no events until they change.</td></tr>{% endfor %}
+</tbody></table>
+</div>
+{% if msgs %}
+<div class="panel">
+<h2>Pumble posts</h2>
+<table><thead><tr><th>Channel</th><th>Status</th><th>Attempts</th><th>Text</th></tr></thead><tbody>
+{% for m in msgs %}<tr><td>#{{ m.channel }}</td><td><span class="pill {{ m.status }}">{{ m.status }}</span></td><td>{{ m.attempts }}</td><td><pre style="margin:0">{{ m.text }}</pre></td></tr>{% endfor %}
+</tbody></table>
+</div>
+{% endif %}
+{% if fin and raw %}
+<div class="panel"><h2>Raw Towbook data (admin only)</h2><pre>{{ raw }}</pre></div>
+{% endif %}
+{% endblock %}

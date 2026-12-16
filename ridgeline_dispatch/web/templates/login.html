@@ -1,0 +1,14 @@
+{% extends "base.html" %}
+{% block content %}
+<div class="login panel">
+  <div class="brand"><img class="mark" src="/static/logo.svg" alt=""><div>RIDGELINE<small>Dispatch</small></div></div>
+  {% if no_users %}
+  <div class="note">No accounts exist yet. Create the first admin on the server with<br><code>ridgeline-dispatch create-admin &lt;username&gt;</code></div>
+  {% endif %}
+  <form method="post" action="/login" autocomplete="on">
+    <label for="u">Username</label><input id="u" type="text" name="username" required autofocus>
+    <label for="p">Password</label><input id="p" type="password" name="password" required>
+    <p><button type="submit" style="width:100%">Sign in</button></p>
+  </form>
+</div>
+{% endblock %}

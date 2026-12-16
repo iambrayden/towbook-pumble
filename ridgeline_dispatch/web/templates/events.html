@@ -1,0 +1,36 @@
+{% extends "base.html" %}
+{% block content %}
+<div data-autorefresh="30"></div>
+<h1>Notifications</h1>
+<div class="panel">
+  <div class="row" style="align-items:center">
+    <div>
+      <a href="/events">All</a> · <a href="/events?status=pending">Queued</a> · <a href="/events?status=sent">Sent</a> · <a href="/events?status=dead">Failed</a>
+    </div>
+    {% if is_admin %}
+    <form class="inline" method="post" action="/outbox/retry-dead" style="flex:0" data-confirm="Retry every failed message?">
+      <input type="hidden" name="csrf" value="{{ user.csrf }}"><button type="submit" class="ghost">Retry all failed</button>
+    </form>
+    {% endif %}
+  </div>
+  <table style="margin-top:12px"><thead><tr><th>#</th><th>Created</th><th>Channel</th><th>Status</th><th>Attempts</th><th>Next attempt</th><th>Last error</th><th>Message</th><th></th></tr></thead><tbody>
+  {% for m in msgs %}
+  <tr>
+    <td>{{ m.id }}</td><td class="small">{{ m.created_at|lt('%m/%d %I:%M:%S %p') }}</td><td>#{{ m.channel }}</td>
+    <td><span class="pill {{ m.status }}">{{ m.status }}</span></td><td>{{ m.attempts }}</td>
+    <td class="small">{{ m.next_attempt_at|lt('%I:%M:%S %p') if m.status == 'pending' else '—' }}</td>
+    <td class="small">{{ m.last_error or '' }}</td>
+    <td><pre style="margin:0;max-height:120px">{{ m.text }}</pre></td>
+    <td>{% if is_admin and m.status == 'dead' %}<form class="inline" method="post" action="/outbox/{{ m.id }}/retry"><input type="hidden" name="csrf" value="{{ user.csrf }}"><button class="ghost" type="submit">Retry</button></form>{% endif %}</td>
+  </tr>
+  {% else %}<tr><td colspan="9" class="muted">No messages.</td></tr>{% endfor %}
+  </tbody></table>
+</div>
+<div class="panel">
+<h2>Events</h2>
+<table><thead><tr><th>#</th><th>When</th><th>Type</th><th>Summary</th></tr></thead><tbody>
+{% for e in evs %}<tr><td>{{ e.id }}</td><td class="small">{{ e.created_at|lt }}</td><td><span class="pill">{{ e.event_type }}</span></td><td>{% if e.record_id %}<a href="/calls/{{ e.record_id }}">{{ e.summary }}</a>{% else %}{{ e.summary }}{% endif %}</td></tr>
+{% else %}<tr><td colspan="4" class="muted">No events.</td></tr>{% endfor %}
+</tbody></table>
+</div>
+{% endblock %}

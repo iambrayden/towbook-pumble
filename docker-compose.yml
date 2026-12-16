@@ -1,0 +1,29 @@
+services:
+  ridgeline-dispatch:
+    build:
+      context: .
+      args:
+        INSTALL_BROWSER: "${RIDGELINE_INSTALL_BROWSER:-false}"
+    image: ridgeline-dispatch:1.0.0
+    container_name: ridgeline-dispatch
+    restart: unless-stopped
+    env_file:
+      - ./ridgeline.env
+    ports:
+      # The dashboard is reachable only from this host. Put a reverse proxy with TLS,
+      # or a VPN, in front of it before opening it to other machines.
+      - "127.0.0.1:8080:8080"
+    volumes:
+      - ridgeline-data:/var/lib/ridgeline-dispatch
+    stop_grace_period: 30s
+    read_only: true
+    tmpfs:
+      - /tmp
+    security_opt:
+      - no-new-privileges:true
+    cap_drop:
+      - ALL
+    shm_size: "256m"
+
+volumes:
+  ridgeline-data:

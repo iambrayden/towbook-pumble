@@ -1,0 +1,33 @@
+[Unit]
+Description=Ridgeline Dispatch (read-only Towbook monitor for Pumble)
+After=network-online.target
+Wants=network-online.target
+
+[Service]
+Type=simple
+User=ridgeline
+Group=ridgeline
+EnvironmentFile=/etc/ridgeline-dispatch/ridgeline.env
+ExecStart=/opt/ridgeline-dispatch/venv/bin/ridgeline-dispatch serve
+Restart=on-failure
+RestartSec=5
+TimeoutStopSec=30
+KillSignal=SIGTERM
+UMask=0077
+
+NoNewPrivileges=true
+PrivateTmp=true
+PrivateDevices=true
+ProtectSystem=strict
+ProtectHome=true
+ProtectKernelTunables=true
+ProtectKernelModules=true
+ProtectControlGroups=true
+RestrictSUIDSGID=true
+LockPersonality=true
+ReadWritePaths=/var/lib/ridgeline-dispatch
+StateDirectory=ridgeline-dispatch
+StateDirectoryMode=0700
+
+[Install]
+WantedBy=multi-user.target

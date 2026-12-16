@@ -1,0 +1,51 @@
+"""Versioned schema migrations.
+
+Each migration is a function taking a SQLAlchemy Connection. Migrations run in order,
+inside a transaction, and are recorded in schema_version. Add new migrations to the end
+of MIGRATIONS; never edit one that has shipped.
+"""
+import logging
+
+from sqlalchemy import inspect, text
+from sqlalchemy.engine import Connection, Engine
+
+from ..models import Base, SchemaVersion
+
+log = logging.getLogger(__name__)
+
+V1_TABLES = ["users", "settings", "secrets", "checkpoints", "records", "events", "outbox", "audit_log"]
+
+
+def m0001_initial(conn: Connection) -> None:
+    tables = [Base.metadata.tables[name] for name in V1_TABLES]
+    Base.metadata.create_all(conn, tables=tables)
+
+
+MIGRATIONS = [
+    (1, "initial schema", m0001_initial),
+]
+
+
+def current_version(conn: Connection) -> int:
+    if not inspect(conn).has_table("schema_version"):
+        return 0
+    row = conn.execute(text("SELECT MAX(version) FROM schema_version")).scalar()
+    return int(row or 0)
+
+
+def migrate(engine: Engine) -> int:
+    with engine.begin() as conn:
+        SchemaVersion.__table__.create(conn, checkfirst=True)
+        version = current_version(conn)
+        for number, name, func in MIGRATIONS:
+            if number <= version:
+                continue
+            log.info("Applying migration %04d: %s", number, name)
+            func(conn)
+            conn.execute(SchemaVersion.__table__.insert().values(version=number))
+            version = number
+    return version
+
+
+def latest_version() -> int:
+    return MIGRATIONS[-1][0]

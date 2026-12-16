@@ -1,0 +1,82 @@
+{% extends "base.html" %}
+{% block content %}
+<h1>Integration</h1>
+<div class="note">This integration is read-only. It never accepts, declines, bids on, modifies, assigns or cancels anything in Towbook. Do those in Towbook itself.</div>
+<div class="cols">
+<form class="panel" method="post" action="/integration" autocomplete="off">
+  <input type="hidden" name="csrf" value="{{ user.csrf }}">
+  <h2>Method</h2>
+  <select name="adapter">
+    {% for a in adapters %}<option value="{{ a }}" {{ 'selected' if cfg.adapter == a }}>{{ {'disabled':'Disabled','mock':'Mock (synthetic data)','towbook_session':'Towbook session (read-only HTTP)','towbook_browser':'Towbook browser monitor (Playwright)'}[a] }}</option>{% endfor %}
+  </select>
+  <label class="check"><input type="checkbox" name="mock_demo" {{ 'checked' if cfg.mock_demo }}> Mock: generate demo activity automatically</label>
+
+  <h2 style="margin-top:20px">Towbook endpoints (unverified)</h2>
+  <p class="muted small">Only allowlisted GET paths are accepted. Monitor offers (call requests) as well as calls, so offers that were never awarded are seen.</p>
+  <label>Offer paths, one per line</label><textarea name="towbook_offer_paths">{{ cfg.towbook_offer_paths|join('\n') }}</textarea>
+  <label>Call paths, one per line</label><textarea name="towbook_call_paths">{{ cfg.towbook_call_paths|join('\n') }}</textarea>
+  <label>Company id (optional, sent as X-Company)</label><input type="text" name="towbook_company_id" value="{{ cfg.towbook_company_id }}">
+
+  <h2 style="margin-top:20px">Credentials</h2>
+  <p class="muted small">Stored encrypted. Never displayed. Leave empty to keep the stored value.</p>
+  {% for k, label in [('towbook_cookie','Session cookie'),('towbook_username','Username (browser login)'),('towbook_password','Password (browser login)')] %}
+  <label>{{ label }} {% if creds[k] %}<span class="pill ok">stored</span>{% endif %}</label>
+  <input type="password" name="{{ k }}" autocomplete="new-password">
+  {% if creds[k] %}<label class="check"><input type="checkbox" name="clear_{{ k }}"> Remove</label>{% endif %}
+  {% endfor %}
+
+  <h2 style="margin-top:20px">Browser monitor</h2>
+  <label>Pages to open, one per line (https://app.towbook.com/…)</label><textarea name="browser_pages">{{ cfg.browser_pages|join('\n') }}</textarea>
+  <label>Login URL</label><input type="text" name="browser_login_url" value="{{ cfg.browser_login_url }}">
+  <div class="row">
+    <div><label>Username selector</label><input type="text" name="browser_username_selector" value="{{ cfg.browser_username_selector }}"></div>
+    <div><label>Password selector</label><input type="text" name="browser_password_selector" value="{{ cfg.browser_password_selector }}"></div>
+    <div><label>Submit selector</label><input type="text" name="browser_submit_selector" value="{{ cfg.browser_submit_selector }}"></div>
+  </div>
+  <label>Chromium path (optional)</label><input type="text" name="browser_executable_path" value="{{ cfg.browser_executable_path }}">
+
+  <h2 style="margin-top:20px">Field mapping</h2>
+  <p class="muted small">Towbook publishes no schema. Run Probe, compare the reported keys, edit this mapping and set <code>"validated": true</code>. Unmapped fields stay empty and show as Pending or Unknown. Map a status to <code>awarded</code> only if Towbook uses it to confirm an award.</p>
+  <textarea class="big" name="towbook_mapping">{{ mapping_text }}</textarea>
+  <p><button type="submit">Save integration</button></p>
+</form>
+
+<div>
+  <div class="panel">
+    <h2>Status</h2>
+    <dl class="kv">
+      <dt>State</dt><dd><span class="pill {{ poller.state }}">{{ poller.state.replace('_',' ') }}</span></dd>
+      <dt>Last error</dt><dd>{{ poller.last_error or '—' }}</dd>
+      <dt>Last success</dt><dd>{{ poller.last_success_at|lt }}</dd>
+    </dl>
+    <div class="row" style="margin-top:12px">
+      {% for action, label in [('test','Test connection'),('probe','Probe endpoints'),('poll-now','Poll now')] %}
+      <form method="post" action="/integration/{{ action }}"><input type="hidden" name="csrf" value="{{ user.csrf }}"><button class="ghost" type="submit" style="width:100%">{{ label }}</button></form>
+      {% endfor %}
+    </div>
+  </div>
+  <div class="panel">
+    <h2>Pumble test message</h2>
+    <form method="post" action="/integration/test-webhook" class="row">
+      <input type="hidden" name="csrf" value="{{ user.csrf }}">
+      <div><select name="channel">{% for c in channels %}<option value="{{ c }}">{{ c }}</option>{% endfor %}</select></div>
+      <div style="flex:0"><button type="submit">Send test</button></div>
+    </form>
+  </div>
+  {% if is_mock %}
+  <div class="panel">
+    <h2>Mock scenario controls</h2>
+    <p class="muted small">Change the synthetic source, then watch the posts appear. Actions apply to the most recent synthetic offer.</p>
+    <div class="row">
+    {% for action, label in [('add_offer','New offer'),('add_offer_no_payout','New offer, no payout'),('accept','Accept'),('award','Award'),('not_award','Not awarded'),('decline','Decline'),('expire','Expire'),('payout_change','Change payout'),('manual_call','Manual call'),('toggle_auth','Toggle auth expiry'),('network_blip','Network outage')] %}
+      <form method="post" action="/integration/mock/{{ action }}"><input type="hidden" name="csrf" value="{{ user.csrf }}"><button class="ghost" type="submit" style="width:100%">{{ label }}</button></form>
+    {% endfor %}
+    </div>
+  </div>
+  {% endif %}
+  {% if probe %}
+  <div class="panel"><h2>Last probe (keys and types only)</h2><pre>{{ probe }}</pre></div>
+  {% endif %}
+</div>
+</div>
+{% endblock %}

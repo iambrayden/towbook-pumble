@@ -1,0 +1,42 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>{% block title %}Ridgeline Dispatch{% endblock %}</title>
+<link rel="icon" href="/static/logo.svg">
+<link rel="stylesheet" href="/static/app.css">
+<script src="/static/app.js" defer></script>
+</head>
+<body>
+{% if user %}
+<header class="top">
+  <div class="brand"><img class="mark" src="/static/logo.svg" alt=""><div>RIDGELINE<small>Dispatch</small></div></div>
+  <nav>
+    {% set p = request.url.path %}
+    <a href="/" class="{{ 'on' if p == '/' }}">Overview</a>
+    <a href="/calls" class="{{ 'on' if p.startswith('/calls') }}">Calls</a>
+    {% if user.role in ('admin','dispatcher') %}<a href="/events" class="{{ 'on' if p.startswith('/events') }}">Notifications</a>{% endif %}
+    {% if is_admin %}
+    <a href="/settings" class="{{ 'on' if p.startswith('/settings') }}">Settings</a>
+    <a href="/integration" class="{{ 'on' if p.startswith('/integration') }}">Integration</a>
+    <a href="/users" class="{{ 'on' if p.startswith('/users') }}">Users</a>
+    {% endif %}
+  </nav>
+  <div class="spacer"></div>
+  <div class="who">
+    {% set st = poller.state %}
+    <span><span class="status-dot {{ 'ok' if st == 'ok' else ('warn' if st in ('idle','disabled') else 'bad') }}"></span>Towbook: {{ st.replace('_',' ') }}</span>
+    <a href="/account">{{ user.username }}</a> <span class="pill">{{ user.role }}</span>
+    <form class="inline" method="post" action="/logout"><input type="hidden" name="csrf" value="{{ user.csrf }}"><button class="ghost" type="submit">Sign out</button></form>
+  </div>
+</header>
+{% endif %}
+<main>
+{% if flash %}<div class="flash ok">{{ flash }}</div>{% endif %}
+{% if error %}<div class="flash bad">{{ error }}</div>{% endif %}
+{% block content %}{% endblock %}
+</main>
+<footer class="muted small" style="text-align:center;padding:20px">Ridgeline Dispatch {{ version }} · read-only Towbook monitor</footer>
+</body>
+</html>

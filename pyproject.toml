@@ -1,0 +1,40 @@
+[build-system]
+requires = ["setuptools>=68"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "ridgeline-dispatch"
+version = "1.0.0"
+description = "Read-only Towbook dispatch monitor that publishes to Pumble"
+requires-python = ">=3.11"
+dependencies = [
+  "fastapi>=0.110",
+  "uvicorn[standard]>=0.29",
+  "sqlalchemy>=2.0",
+  "httpx>=0.27",
+  "jinja2>=3.1",
+  "python-multipart>=0.0.9",
+  "itsdangerous>=2.1",
+  "cryptography>=42",
+  "argon2-cffi>=23.1",
+  "pydantic-settings>=2.2",
+  "tzdata",
+]
+
+[project.optional-dependencies]
+browser = ["playwright>=1.44"]
+postgres = ["psycopg[binary]>=3.1"]
+test = ["pytest>=8", "pytest-asyncio>=0.23", "respx>=0.21"]
+
+[project.scripts]
+ridgeline-dispatch = "ridgeline_dispatch.cli:main"
+
+[tool.setuptools.packages.find]
+include = ["ridgeline_dispatch*"]
+
+[tool.setuptools.package-data]
+ridgeline_dispatch = ["web/templates/*.html", "web/static/*", "adapters/mapping_template.json"]
+
+[tool.pytest.ini_options]
+asyncio_mode = "auto"
+testpaths = ["tests"]

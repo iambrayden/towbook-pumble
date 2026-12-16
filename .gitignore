@@ -1,0 +1,17 @@
+__pycache__/
+*.pyc
+.venv/
+.env
+*.env
+!config/ridgeline.env.example
+data/
+*.db
+*.db-wal
+*.db-shm
+secret.key
+*.har
+cookie.txt
+.pytest_cache/
+*.egg-info/
+build/
+dist/
