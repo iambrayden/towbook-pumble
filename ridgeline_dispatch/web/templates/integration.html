@@ -108,7 +108,7 @@
     {% endif %}
   </div>
   {% if probe %}
-  <div class="panel"><h2>Last probe (keys and types only)</h2><pre>{{ probe }}</pre></div>
+  <div class="panel"><h2>Last probe (keys and types only)</h2><p><button class="ghost" type="button" data-copy="probe-output">Copy probe result</button></p><pre id="probe-output">{{ probe }}</pre></div>
   {% endif %}
 </div>
 </div>
